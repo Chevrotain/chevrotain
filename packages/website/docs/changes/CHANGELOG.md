@@ -1,3 +1,11 @@
+## X.Y.Z (INSERT_DATE_HERE)
+
+#### Performance
+
+- [Faster reporting of repeated parsing errors](https://github.com/Chevrotain/chevrotain/pull/2207)
+  - The parser caches the expected lookahead paths for each failing grammar production and reuses them for later error messages.
+  - Thanks to [@AndersHogqvist](https://github.com/AndersHogqvist) :thumbsup:
+
 ## 13.2.0 (8-1-2026)
 
 #### Performance
