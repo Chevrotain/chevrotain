@@ -6,6 +6,12 @@
   - The parser caches the expected lookahead paths for each failing grammar production and reuses them for later error messages.
   - Thanks to [@AndersHogqvist](https://github.com/AndersHogqvist) :thumbsup:
 
+#### Bug Fixes
+
+- [Fix missed lexer matches for patterns with empty alternatives](https://github.com/Chevrotain/chevrotain/pull/2206)
+  - The lexer now finds valid matches that the first-character optimization previously skipped when a regular expression group had an empty alternative.
+  - Thanks to [@whoalin1](https://github.com/whoalin1) :thumbsup:
+
 ## 13.2.0 (8-1-2026)
 
 #### Performance
