@@ -245,9 +245,13 @@ function isWholeOptional(ast: any): boolean {
     return false;
   }
 
-  return Array.isArray(ast.value)
-    ? ast.value.every(isWholeOptional)
-    : isWholeOptional(ast.value);
+  if (Array.isArray(ast.value)) {
+    return ast.type === "Disjunction"
+      ? ast.value.some(isWholeOptional)
+      : ast.value.every(isWholeOptional);
+  }
+
+  return isWholeOptional(ast.value);
 }
 
 class CharCodeFinder extends BaseRegExpVisitor {
