@@ -65,11 +65,10 @@ export class RecognizerEngine {
   className: string;
   RULE_STACK: number[];
   RULE_OCCURRENCE_STACK: number[];
-  // Depth counters for the pre-allocated state stacks.
+  // Shared depth index for the pre-allocated state stacks.
   // Using index-based access (arr[++idx] = val / idx--) instead of push/pop
   // avoids method-call overhead on every rule entry/exit.
   RULE_STACK_IDX: number;
-  RULE_OCCURRENCE_STACK_IDX: number;
   definedRulesNames: string[];
   tokensMap: { [fqn: string]: TokenType };
   gastProductionsCache: Record<string, Rule>;
@@ -101,7 +100,6 @@ export class RecognizerEngine {
     this.RULE_STACK = [];
     this.RULE_STACK_IDX = -1;
     this.RULE_OCCURRENCE_STACK = [];
-    this.RULE_OCCURRENCE_STACK_IDX = -1;
     this.gastProductionsCache = {};
 
     if (Object.hasOwn(config, "serializedGrammar")) {
@@ -665,7 +663,6 @@ export class RecognizerEngine {
 
   ruleFinallyStateUpdate(this: MixedInParser): void {
     this.RULE_STACK_IDX--;
-    this.RULE_OCCURRENCE_STACK_IDX--;
 
     // Restore the parent rule's cached index and lookahead table. When the stack
     // is empty, stale values are harmless because the next rule entry replaces them.
@@ -844,9 +841,9 @@ export class RecognizerEngine {
     fullName: string,
     idxInCallingRule: number,
   ): void {
-    this.RULE_OCCURRENCE_STACK[++this.RULE_OCCURRENCE_STACK_IDX] =
-      idxInCallingRule;
-    this.RULE_STACK[++this.RULE_STACK_IDX] = shortName;
+    const depth = ++this.RULE_STACK_IDX;
+    this.RULE_OCCURRENCE_STACK[depth] = idxInCallingRule;
+    this.RULE_STACK[depth] = shortName;
     this.currRuleShortName = shortName;
     this.currRuleLookaheadFuncs = this.lookAheadFuncsCache[shortName];
     // NOOP when cst is disabled
@@ -877,10 +874,9 @@ export class RecognizerEngine {
     this.currRuleLookaheadFuncs = [];
     this.isBackTrackingStack = [];
     this.errors = [];
-    // Reset depth counters but keep arrays allocated to avoid re-allocation.
+    // Reset the shared depth index but keep arrays allocated to avoid re-allocation.
     // Stale number values in unused slots are harmless.
     this.RULE_STACK_IDX = -1;
-    this.RULE_OCCURRENCE_STACK_IDX = -1;
     // TODO: extract a specific reset for TreeBuilder trait
     this.CST_STACK = [];
   }
