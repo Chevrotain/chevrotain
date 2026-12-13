@@ -104,9 +104,18 @@ oneTokenLookahead:
   )
 ```
 
-In some rare cases refactoring the grammar is not possible. In those cases, it is still possible to resolve the
-ambiguity using the [backtracking feature](../features/backtracking.md),
-although this is **strongly** discouraged due to performance and complexity reasons.
+If both alternatives accept the same syntax in the prefix, extract it as shown above.
+Sometimes the suffix also determines which items are valid in the prefix.
+For example, `(a + b)` is a valid expression, but `(a + b) => a` contains an invalid parameter.
+
+These examples distinguish `(a, b)` from `(a, b) => a + b` at different stages:
+
+- The [cover grammar example](https://github.com/chevrotain/chevrotain/tree/master/examples/parser/cover_grammar) parses the list once. A CST visitor then uses `=>` to interpret the items as parameters.
+- The [LL(\*) example](https://github.com/chevrotain/chevrotain/tree/master/examples/parser/ll_star) uses the [Chevrotain Allstar plugin](https://github.com/langium/chevrotain-allstar) to choose a rule before parsing the list.
+  For a list of identifiers, it looks past `)` for `=>` or the end of input.
+
+[Backtracking](../features/backtracking.md) tries alternatives by parsing them speculatively. Avoid it where possible because of its performance and complexity costs.
+See the [backtracking example](https://github.com/chevrotain/chevrotain/tree/master/examples/parser/backtracking).
 
 ## Terminal Token Name Not Found
 

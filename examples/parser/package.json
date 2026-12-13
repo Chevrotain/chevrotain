@@ -8,7 +8,8 @@
     "bundle:diagrams": "esbuild ./diagrams/grammar.js --bundle --minify --format=esm --outfile=./diagrams/gen/grammar-bundled.min.mjs"
   },
   "dependencies": {
-    "chevrotain": "workspace:*"
+    "chevrotain": "workspace:*",
+    "chevrotain-allstar": "0.5.1"
   },
   "devDependencies": {
     "esbuild": "0.18.11"

@@ -1,3 +1,11 @@
+## X.Y.Z (INSERT_DATE_HERE)
+
+#### Documentation
+
+- Two new examples show how to distinguish grammar alternatives that share an arbitrarily long prefix:
+  1. [Cover grammar](https://github.com/chevrotain/chevrotain/tree/master/examples/parser/cover_grammar): After parsing, reclassify the common prefix based on what follows it.
+  2. [LL(\*) lookahead](https://github.com/chevrotain/chevrotain/tree/master/examples/parser/ll_star): Before parsing the common prefix, [Chevrotain Allstar](https://github.com/langium/chevrotain-allstar) looks ahead as many tokens as necessary to choose an alternative.
+
 ## 13.3.0 (12-9-2026)
 
 #### Performance

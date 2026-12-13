@@ -61,6 +61,7 @@
       "version": "12.0.0",
       "dependencies": {
         "chevrotain": "workspace:*",
+        "chevrotain-allstar": "0.5.1",
       },
       "devDependencies": {
         "esbuild": "0.18.11",
@@ -878,6 +879,8 @@
 
     "chevrotain": ["chevrotain@workspace:packages/chevrotain"],
 
+    "chevrotain-allstar": ["chevrotain-allstar@0.5.1", "", { "dependencies": { "lodash-es": "^4.18.1" }, "peerDependencies": { "chevrotain": "^13.0.0" } }, "sha512-T8eDwEa7Y0RwfXBhXqo6Jfl9Rjhyf3ELmXrU4ROpOsR7FBqxhROM0v4/vlbu6Rm1IWHOAIJUbBe/NqmrpChEZQ=="],
+
     "chevrotain_examples_grammars": ["chevrotain_examples_grammars@workspace:examples/grammars"],
 
     "chevrotain_examples_implementation_languages": ["chevrotain_examples_implementation_languages@workspace:examples/implementation_languages"],
@@ -1469,6 +1472,8 @@
     "locate-path": ["locate-path@6.0.0", "", { "dependencies": { "p-locate": "^5.0.0" } }, "sha512-iPZK6eYjbxRu3uB4/WZ3EsEIMJFMqAoopl3R+zuq0UjcAm/MO6KCweDgPfP3elTztoKP3KtnVHxTn2NHBSDVUw=="],
 
     "lodash": ["lodash@4.17.21", "", {}, "sha512-v2kDEe57lecTulaDIuNTPy3Ry4gLGJ6Z1O3vE1krgXZNrsQ+LFTGHVxVjcXPs17LhbZVGedAJv8XZ1tvj5FvSg=="],
+
+    "lodash-es": ["lodash-es@4.18.1", "", {}, "sha512-J8xewKD/Gk22OZbhpOVSwcs60zhd95ESDwezOFuA3/099925PdHJ7OFHNTGtajL3AlZkykD32HykiMo+BIBI8A=="],
 
     "lodash.camelcase": ["lodash.camelcase@4.3.0", "", {}, "sha512-TwuEnCnxbc3rAvhf/LbG7tJUDzhqXyFnv3dtzLOPgCG/hODL7WFnsbwktkD7yUV0RrreP/l1PALq/YSg6VvjlA=="],
 
