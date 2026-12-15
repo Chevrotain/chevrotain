@@ -1,6 +1,13 @@
 ## X.Y.Z (INSERT_DATE_HERE)
 
+#### Performance
+
+- `EmbeddedActionsParser` no longer calls empty CST hooks on rule entry and exit.
+  - On Node.js 26.15.0, median parsing throughput (excluding lexing) increased by 1.2% in the JSON benchmark and 1.1% in the CSS benchmark.
+
 #### Documentation
+
+- The new [fuzzy parsing example](https://github.com/chevrotain/chevrotain/tree/master/examples/parser/fuzzy_parsing) shows how to scan a token stream for specific patterns while ignoring unrelated tokens.
 
 - Two new examples show how to distinguish grammar alternatives that share an arbitrarily long prefix:
   1. [Cover grammar](https://github.com/chevrotain/chevrotain/tree/master/examples/parser/cover_grammar): After parsing, reclassify the common prefix based on what follows it.

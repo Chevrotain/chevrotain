@@ -223,7 +223,8 @@ export class RecognizerEngine {
         ...args: ARGS
       ): R {
         try {
-          this.ruleInvocationStateUpdate(shortName, ruleName, this.subruleIdx);
+          this.ruleInvocationStateUpdate(shortName, this.subruleIdx);
+          this.cstInvocationStateUpdate(ruleName);
           impl.apply(this, args);
           const cst = this.CST_STACK[this.CST_STACK.length - 1];
           this.cstPostRule(cst);
@@ -232,6 +233,7 @@ export class RecognizerEngine {
           return this.invokeRuleCatch(e, resyncEnabled, recoveryValueFunc) as R;
         } finally {
           this.ruleFinallyStateUpdate();
+          this.cstFinallyStateUpdate();
         }
       };
     } else {
@@ -240,7 +242,7 @@ export class RecognizerEngine {
         ...args: ARGS
       ): R {
         try {
-          this.ruleInvocationStateUpdate(shortName, ruleName, this.subruleIdx);
+          this.ruleInvocationStateUpdate(shortName, this.subruleIdx);
           return impl.apply(this, args);
         } catch (e) {
           return this.invokeRuleCatch(e, resyncEnabled, recoveryValueFunc) as R;
@@ -671,9 +673,6 @@ export class RecognizerEngine {
       this.currRuleLookaheadFuncs =
         this.lookAheadFuncsCache[this.currRuleShortName];
     }
-
-    // NOOP when cst is disabled
-    this.cstFinallyStateUpdate();
   }
 
   subruleInternal<ARGS extends unknown[], R>(
@@ -838,7 +837,6 @@ export class RecognizerEngine {
   ruleInvocationStateUpdate(
     this: MixedInParser,
     shortName: number,
-    fullName: string,
     idxInCallingRule: number,
   ): void {
     const depth = ++this.RULE_STACK_IDX;
@@ -846,8 +844,6 @@ export class RecognizerEngine {
     this.RULE_STACK[depth] = shortName;
     this.currRuleShortName = shortName;
     this.currRuleLookaheadFuncs = this.lookAheadFuncsCache[shortName];
-    // NOOP when cst is disabled
-    this.cstInvocationStateUpdate(fullName);
   }
 
   isBackTracking(this: MixedInParser): boolean {

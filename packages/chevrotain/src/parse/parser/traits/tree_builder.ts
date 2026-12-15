@@ -53,8 +53,6 @@ export class TreeBuilder {
       : DEFAULT_PARSER_CONFIG.nodeLocationTracking;
 
     if (!this.outputCst) {
-      this.cstInvocationStateUpdate = () => {};
-      this.cstFinallyStateUpdate = () => {};
       this.cstPostTerminal = () => {};
       this.cstPostNonTerminal = () => {};
       this.cstPostRule = () => {};
