@@ -1,22 +1,26 @@
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { grammars } from "@chevrotain/benchmark-grammars";
+import { resolveInput } from "./input.ts";
 import type { RunOptions, Pair, Target } from "./types.ts";
 
 function order(round: number): Pair["order"] {
   return round % 2 ? ["baseline", "candidate"] : ["candidate", "baseline"];
 }
 
-export function run(
+export async function run(
   options: RunOptions,
   targets: Record<"baseline" | "candidate", Target>,
 ) {
+  const inputPath = await resolveInput(grammars[options.grammar].input);
+
   function worker(target: Target, round: number, expected?: string) {
     try {
       const stdout = execFileSync(
         process.execPath,
         [
           fileURLToPath(new URL("./worker.ts", import.meta.url)),
-          JSON.stringify({ target, options, expected }),
+          JSON.stringify({ target, options, inputPath, expected }),
         ],
         { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] },
       );

@@ -5,11 +5,15 @@
   "exports": {
     ".": "./src/index.ts",
     "./css": "./src/css/index.ts",
+    "./ecma5": "./src/ecma5/index.ts",
     "./json": "./src/json/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
     "ci": "bun run typecheck"
+  },
+  "dependencies": {
+    "acorn": "8.8.0"
   },
   "devDependencies": {
     "@chevrotain/types": "workspace:*"

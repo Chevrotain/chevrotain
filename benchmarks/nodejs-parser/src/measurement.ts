@@ -1,7 +1,9 @@
 import type { grammars } from "@chevrotain/benchmark-grammars";
 import type { Batch, RunOptions } from "./types.ts";
 
-type Parser = ReturnType<(typeof grammars)[RunOptions["grammar"]]>["parser"];
+type Parser = ReturnType<
+  (typeof grammars)[RunOptions["grammar"]]["createGrammar"]
+>["parser"];
 
 export function measure(
   parser: Parser,

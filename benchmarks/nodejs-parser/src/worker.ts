@@ -9,6 +9,7 @@ import type { RunOptions, Target } from "./types.ts";
 interface WorkerRequest {
   target: Target;
   options: RunOptions;
+  inputPath: string;
   expected?: string;
 }
 
@@ -16,8 +17,9 @@ const request: WorkerRequest = JSON.parse(process.argv[2]);
 const result = await runWorker(request);
 console.log(JSON.stringify(result));
 
-async function runWorker({ target, options, expected }: WorkerRequest) {
-  const { parser, tokens, tree } = await prepareWorkload(target, options);
+async function runWorker(request: WorkerRequest) {
+  const { options, expected } = request;
+  const { parser, tokens, tree } = await prepareWorkload(request);
   const fingerprint = outputFingerprint({ tokens, tree });
 
   if (expected === undefined) return fingerprint;
@@ -26,11 +28,14 @@ async function runWorker({ target, options, expected }: WorkerRequest) {
   return measure(parser, tokens, options);
 }
 
-async function prepareWorkload(target: Target, options: RunOptions) {
+async function prepareWorkload({ target, options, inputPath }: WorkerRequest) {
   const runtime = await import(pathToFileURL(target.bundle).href);
   const cst = options.scenario === "cst";
-  const { parser, lexer, input } = grammars[options.grammar](runtime, cst);
-  const { tokens, errors } = lexer.tokenize(readFileSync(input, "utf8"));
+  const { parser, lexer } = grammars[options.grammar].createGrammar(
+    runtime,
+    cst,
+  );
+  const { tokens, errors } = lexer.tokenize(readFileSync(inputPath, "utf8"));
   assert.deepEqual(errors, []);
 
   parser.input = tokens;

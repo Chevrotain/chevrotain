@@ -10,6 +10,8 @@ Compare parser throughput across two Chevrotain builds. The `parse` scenario mea
 
 ## Run a benchmark
 
+Some grammars require network access on the first run.
+
 ### Using a preset
 
 Each preset runs all available grammars by default. Each grammar gets the full number of rounds and batches.

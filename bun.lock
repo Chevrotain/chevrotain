@@ -28,6 +28,9 @@
     },
     "benchmarks/grammars": {
       "name": "@chevrotain/benchmark-grammars",
+      "dependencies": {
+        "acorn": "8.8.0",
+      },
       "devDependencies": {
         "@chevrotain/types": "workspace:*",
       },

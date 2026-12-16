@@ -13,10 +13,11 @@ try {
   });
   const targets = await resolveTargets(options);
   const selected = options.grammar === "all" ? grammarNames : [options.grammar];
-  const results = selected.map((grammar) => ({
-    grammar,
-    pairs: run({ ...options, grammar }, targets),
-  }));
+  const results = [];
+  for (const grammar of selected) {
+    const pairs = await run({ ...options, grammar }, targets);
+    results.push({ grammar, pairs });
+  }
   report(options, targets, results, start);
 } catch (error) {
   console.error(error instanceof Error ? error.message : error);
