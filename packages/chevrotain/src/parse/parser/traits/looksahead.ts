@@ -4,14 +4,6 @@ import {
   IParserConfig,
   OptionalProductionType,
 } from "@chevrotain/types";
-import {
-  AT_LEAST_ONE_IDX,
-  AT_LEAST_ONE_SEP_IDX,
-  MANY_IDX,
-  MANY_SEP_IDX,
-  OPTION_IDX,
-  OR_IDX,
-} from "../../grammar/keys.js";
 import { MixedInParser } from "./parser_traits.js";
 import {
   Alternation,
@@ -31,10 +23,13 @@ import { LLkLookaheadStrategy } from "../../grammar/llk_lookahead.js";
  */
 export class LooksAhead {
   maxLookahead: number;
-  // Indexed by rule, then by the DSL method and occurrence local to that rule.
-  lookAheadFuncsCache: Function[][];
-  // Cached rule table for the active rule
-  currRuleLookaheadFuncs: Function[];
+  // Each DSL method indexes its own table by rule, then by occurrence.
+  orCache: Function[][];
+  optionCache: Function[][];
+  manyCache: Function[][];
+  atLeastOneCache: Function[][];
+  manySepCache: Function[][];
+  atLeastOneSepCache: Function[][];
   dynamicTokensEnabled: boolean;
   lookaheadStrategy: ILookaheadStrategy;
 
@@ -51,8 +46,12 @@ export class LooksAhead {
       ? (config.lookaheadStrategy as ILookaheadStrategy) // assumes end user provides the correct config value/type
       : new LLkLookaheadStrategy({ maxLookahead: this.maxLookahead });
 
-    this.lookAheadFuncsCache = [];
-    this.currRuleLookaheadFuncs = [];
+    this.orCache = [];
+    this.optionCache = [];
+    this.manyCache = [];
+    this.atLeastOneCache = [];
+    this.manySepCache = [];
+    this.atLeastOneSepCache = [];
   }
 
   preComputeLookaheadFunctions(this: MixedInParser, rules: Rule[]): void {
@@ -78,11 +77,8 @@ export class LooksAhead {
               dynamicTokensEnabled: this.dynamicTokensEnabled,
             });
 
-            this.setLaFuncCache(
-              this.fullRuleNameToShort[currRule.name],
-              OR_IDX | currProd.idx,
-              laFunc,
-            );
+            const ruleIdx = this.fullRuleNameToShort[currRule.name];
+            (this.orCache[ruleIdx] ??= [])[currProd.idx] = laFunc;
           });
         });
 
@@ -90,7 +86,7 @@ export class LooksAhead {
           this.computeLookaheadFunc(
             currRule,
             currProd.idx,
-            MANY_IDX,
+            this.manyCache,
             "Repetition",
             currProd.maxLookahead,
             getProductionDslName(currProd),
@@ -101,7 +97,7 @@ export class LooksAhead {
           this.computeLookaheadFunc(
             currRule,
             currProd.idx,
-            OPTION_IDX,
+            this.optionCache,
             "Option",
             currProd.maxLookahead,
             getProductionDslName(currProd),
@@ -112,7 +108,7 @@ export class LooksAhead {
           this.computeLookaheadFunc(
             currRule,
             currProd.idx,
-            AT_LEAST_ONE_IDX,
+            this.atLeastOneCache,
             "RepetitionMandatory",
             currProd.maxLookahead,
             getProductionDslName(currProd),
@@ -123,7 +119,7 @@ export class LooksAhead {
           this.computeLookaheadFunc(
             currRule,
             currProd.idx,
-            AT_LEAST_ONE_SEP_IDX,
+            this.atLeastOneSepCache,
             "RepetitionMandatoryWithSeparator",
             currProd.maxLookahead,
             getProductionDslName(currProd),
@@ -134,7 +130,7 @@ export class LooksAhead {
           this.computeLookaheadFunc(
             currRule,
             currProd.idx,
-            MANY_SEP_IDX,
+            this.manySepCache,
             "RepetitionWithSeparator",
             currProd.maxLookahead,
             getProductionDslName(currProd),
@@ -148,7 +144,7 @@ export class LooksAhead {
     this: MixedInParser,
     rule: Rule,
     prodOccurrence: number,
-    prodKey: number,
+    methodCache: Function[][],
     prodType: OptionalProductionType,
     prodMaxLookahead: number | undefined,
     dslMethodName: string,
@@ -163,27 +159,10 @@ export class LooksAhead {
           dynamicTokensEnabled: this.dynamicTokensEnabled,
           prodType,
         });
-        this.setLaFuncCache(
-          this.fullRuleNameToShort[rule.name],
-          prodKey | prodOccurrence,
-          laFunc,
-        );
+        const ruleIdx = this.fullRuleNameToShort[rule.name];
+        (methodCache[ruleIdx] ??= [])[prodOccurrence] = laFunc;
       },
     );
-  }
-
-  setLaFuncCache(
-    this: MixedInParser,
-    ruleIdx: number,
-    key: number,
-    value: Function,
-  ): void {
-    let ruleLookaheadFuncs = this.lookAheadFuncsCache[ruleIdx];
-    if (ruleLookaheadFuncs === undefined) {
-      ruleLookaheadFuncs = [];
-      this.lookAheadFuncsCache[ruleIdx] = ruleLookaheadFuncs;
-    }
-    ruleLookaheadFuncs[key] = value;
   }
 }
 

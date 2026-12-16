@@ -133,7 +133,7 @@ describe("lookahead Regular Tokens Mode", () => {
       expect(parser.manyOptionsRule()).to.equal("6");
     });
 
-    it("restores the parent rule lookahead table after a nested rule", () => {
+    it("uses the parent rule's lookahead after a nested rule", () => {
       class NestedOptionsParser extends EmbeddedActionsParser {
         constructor() {
           super(ALL_TOKENS);
@@ -143,8 +143,6 @@ describe("lookahead Regular Tokens Mode", () => {
         public parent = this.RULE("parent", () => {
           let result = this.SUBRULE(this.child);
           this.OPTION(() => {
-            // If the local rule lookahead table was not restored
-            // this consume would fail
             this.CONSUME(OneTok);
             result += "-parent";
           });
