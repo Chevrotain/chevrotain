@@ -1,0 +1,53 @@
+import assert from "node:assert/strict";
+import { hash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
+import { grammars } from "@chevrotain/benchmark-grammars";
+import { measure } from "./measurement.ts";
+import type { Options, Target } from "./types.ts";
+
+interface WorkerRequest {
+  target: Target;
+  options: Options;
+  expected?: string;
+}
+
+const request: WorkerRequest = JSON.parse(process.argv[2]);
+const result = await runWorker(request);
+console.log(JSON.stringify(result));
+
+async function runWorker({ target, options, expected }: WorkerRequest) {
+  const { parser, tokens, tree } = await prepareWorkload(target, options);
+  const fingerprint = outputFingerprint({ tokens, tree });
+
+  if (expected === undefined) return fingerprint;
+
+  assert.equal(fingerprint, expected, "Parser output changed");
+  return measure(parser, tokens, options);
+}
+
+async function prepareWorkload(target: Target, options: Options) {
+  const runtime = await import(pathToFileURL(target.bundle).href);
+  const cst = options.scenario === "cst";
+  const { parser, lexer, input } = grammars[options.grammar](runtime, cst);
+  const { tokens, errors } = lexer.tokenize(readFileSync(input, "utf8"));
+  assert.deepEqual(errors, []);
+
+  parser.input = tokens;
+  const tree = parser.parse();
+  assert.deepEqual(parser.errors, []);
+  assert(parser.atEnd());
+  if (cst) assert.equal(tree?.name, parser.rootRuleName);
+  else assert.equal(tree, undefined);
+  return { parser, tokens, tree };
+}
+
+// Compare public token content, independent of runtime-specific token IDs.
+function outputFingerprint(output: unknown) {
+  const normalized = JSON.stringify(output, (_, value) =>
+    value?.tokenType
+      ? [value.tokenType.name, value.image, value.startOffset, value.endOffset]
+      : value,
+  );
+  return hash("sha256", normalized);
+}

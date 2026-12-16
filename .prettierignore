@@ -1,6 +1,9 @@
 /.idea
 /.worktrees
 **/node_modules/
+/benchmarks/grammars/src/json/inputs/31kib.json
+/benchmarks/nodejs-parser/bundles/
+/benchmarks/nodejs-parser/results/
 
 # build artifacts
 /packages/website/docs/.vuepress/.temp

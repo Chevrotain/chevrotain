@@ -1,0 +1,16 @@
+{
+  "name": "@chevrotain/benchmark-grammars",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./json": "./src/json/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "ci": "bun run typecheck"
+  },
+  "devDependencies": {
+    "@chevrotain/types": "workspace:*"
+  }
+}
