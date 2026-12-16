@@ -1,0 +1,16 @@
+import type * as Chevrotain from "@chevrotain/types";
+import { createVocabulary } from "./lexer.ts";
+import { createParser } from "./parser.ts";
+
+export const input = new URL("./inputs/14kib.css", import.meta.url);
+
+export function createCssGrammar(
+  runtime: typeof Chevrotain,
+  outputCst: boolean,
+) {
+  const vocabulary = createVocabulary(runtime);
+  const lexer = new runtime.Lexer(Object.values(vocabulary), {
+    positionTracking: "onlyOffset",
+  });
+  return { input, lexer, parser: createParser(runtime, vocabulary, outputCst) };
+}

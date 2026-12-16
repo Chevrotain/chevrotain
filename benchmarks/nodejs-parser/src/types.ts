@@ -1,4 +1,4 @@
-export type { Options } from "./arguments.ts";
+export type { Options, RunOptions } from "./arguments.ts";
 
 export interface Target {
   id: string;

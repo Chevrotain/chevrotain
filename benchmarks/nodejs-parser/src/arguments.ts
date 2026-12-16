@@ -8,10 +8,11 @@ const target = z
   .string()
   .refine(targetType, "Expected local, latest, or an exact npm version");
 const positiveInt = z.int().positive();
+export const grammarNames = Object.keys(grammars) as (keyof typeof grammars)[];
 const optionsSchema = z.strictObject({
   baseline: target,
   candidate: target,
-  grammar: z.enum(Object.keys(grammars) as (keyof typeof grammars)[]),
+  grammar: z.enum(["all", ...grammarNames]).default("all"),
   scenario: z.enum(["parse", "cst"]),
   rounds: positiveInt.multipleOf(
     2,
@@ -23,16 +24,21 @@ const optionsSchema = z.strictObject({
 });
 
 export type Options = z.infer<typeof optionsSchema>;
+export type RunOptions = Options & { grammar: keyof typeof grammars };
 
 function command() {
   return new Command("bun run benchmark")
-    .description("Supply all benchmark options or use --config alone.")
+    .description("Supply benchmark options or use --config alone.")
     .exitOverride()
     .configureOutput({ writeErr: () => {} })
     .option("--config <file.mjs>", "Complete configuration file", once)
     .option("--baseline <version|latest|local>", "Reference build", once)
     .option("--candidate <version|latest|local>", "Build to compare", once)
-    .option("--grammar <name>", "Input grammar", once)
+    .option(
+      "--grammar <name>",
+      `Input grammar: ${grammarNames.join(", ")} or all (default)`,
+      once,
+    )
     .option("--scenario <parse|cst>", "Parser mode", once)
     .option("--rounds <n>", "Even number of paired rounds", numeric)
     .option("--warmup-ms <n>", "Warmup per process in milliseconds", numeric)

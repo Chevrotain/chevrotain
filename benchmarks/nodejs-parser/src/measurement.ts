@@ -1,12 +1,12 @@
 import type { grammars } from "@chevrotain/benchmark-grammars";
-import type { Batch, Options } from "./types.ts";
+import type { Batch, RunOptions } from "./types.ts";
 
-type Parser = ReturnType<(typeof grammars)[Options["grammar"]]>["parser"];
+type Parser = ReturnType<(typeof grammars)[RunOptions["grammar"]]>["parser"];
 
 export function measure(
   parser: Parser,
   tokens: Parser["input"],
-  options: Options,
+  options: RunOptions,
 ) {
   function batch(duration: number): Batch {
     let documents = 0;

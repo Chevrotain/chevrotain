@@ -1,13 +1,13 @@
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import type { Options, Pair, Target } from "./types.ts";
+import type { RunOptions, Pair, Target } from "./types.ts";
 
 function order(round: number): Pair["order"] {
   return round % 2 ? ["baseline", "candidate"] : ["candidate", "baseline"];
 }
 
 export function run(
-  options: Options,
+  options: RunOptions,
   targets: Record<"baseline" | "candidate", Target>,
 ) {
   function worker(target: Target, round: number, expected?: string) {
@@ -23,21 +23,21 @@ export function run(
       return JSON.parse(stdout);
     } catch (error) {
       throw Error(
-        `${target.id}, ${round ? `round ${round}` : "preflight"}: ${error}`,
+        `${options.grammar}, ${target.id}, ${round ? `round ${round}` : "preflight"}: ${error}`,
       );
     }
   }
   const expected = worker(targets.baseline, 0);
   if (worker(targets.candidate, 0) !== expected)
     throw Error(
-      `Output mismatch: ${targets.baseline.id} vs ${targets.candidate.id}`,
+      `${options.grammar} output mismatch: ${targets.baseline.id} vs ${targets.candidate.id}`,
     );
   const pairs: Pair[] = [];
   for (let round = 1; round <= options.rounds; round++) {
     const pair: Pair = { order: order(round), baseline: [], candidate: [] };
     for (const side of pair.order) {
       process.stderr.write(
-        `[benchmark] Round ${round}/${options.rounds} | ${side} (${targets[side].id}) | Batches: `,
+        `[benchmark] ${options.grammar.toUpperCase()} | Round ${round}/${options.rounds} | ${side} (${targets[side].id}) | Batches: `,
       );
       pair[side] = worker(targets[side], round, expected);
       if (
@@ -50,7 +50,9 @@ export function run(
             elapsedMs >= options.batchMs,
         )
       ) {
-        throw Error(`Invalid measurements for ${side} in round ${round}`);
+        throw Error(
+          `Invalid ${options.grammar} measurements for ${side} in round ${round}`,
+        );
       }
     }
     pairs.push(pair);

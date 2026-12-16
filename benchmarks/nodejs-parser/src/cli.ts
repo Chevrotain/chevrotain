@@ -1,5 +1,5 @@
 import { CommanderError } from "commander";
-import { parseOptions, usage } from "./arguments.ts";
+import { grammarNames, parseOptions, usage } from "./arguments.ts";
 import { resolveTargets } from "./targets/resolve.ts";
 import { run } from "./runner.ts";
 import { report } from "./report.ts";
@@ -12,7 +12,12 @@ try {
     throw Error(`${error.message}\n${usage}`);
   });
   const targets = await resolveTargets(options);
-  report(options, targets, run(options, targets), start);
+  const selected = options.grammar === "all" ? grammarNames : [options.grammar];
+  const results = selected.map((grammar) => ({
+    grammar,
+    pairs: run({ ...options, grammar }, targets),
+  }));
+  report(options, targets, results, start);
 } catch (error) {
   console.error(error instanceof Error ? error.message : error);
   process.exitCode = 1;

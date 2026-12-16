@@ -1,6 +1,6 @@
 # Node.js parser benchmarks
 
-Compare JSON parser throughput across two Chevrotain builds. The `parse` scenario uses `EmbeddedActionsParser`. The `cst` scenario uses `CstParser` and constructs a concrete syntax tree.
+Compare parser throughput across two Chevrotain builds. The `parse` scenario measures parsing alone. The `cst` scenario also measures construction of a concrete syntax tree.
 
 ## Prerequisites
 
@@ -12,7 +12,9 @@ Compare JSON parser throughput across two Chevrotain builds. The `parse` scenari
 
 ### Using a preset
 
-All presets use the latest npm release as the baseline. Edit [common.mjs](configs/common.mjs) to change the shared options.
+Each preset runs all available grammars by default. Each grammar gets the full number of rounds and batches.
+
+The following presets use the latest npm release as the baseline. Edit [common.mjs](configs/common.mjs) to change the shared options.
 
 | Command                     | Comparison                                                |
 | --------------------------- | --------------------------------------------------------- |
@@ -22,11 +24,11 @@ All presets use the latest npm release as the baseline. Edit [common.mjs](config
 
 ### From the CLI
 
-Supply all eight flags. The runner has no defaults.
+This command runs all available grammars. To run one grammar, add `--grammar <name>`.
 
 ```sh
 bun run benchmark --baseline 13.3.0 --candidate local \
-  --grammar json --scenario parse --rounds 24 \
+  --scenario parse --rounds 24 \
   --warmup-ms 300 --batch-ms 80 --batches 9
 ```
 
@@ -38,7 +40,7 @@ Save this example as `myConfig.mjs`:
 export default {
   baseline: "13.3.0",
   candidate: "local",
-  grammar: "json",
+  grammar: "all",
   scenario: "cst",
   rounds: 24,
   warmupMs: 300,
@@ -55,21 +57,19 @@ bun run benchmark --config ./myConfig.mjs
 
 ## Benchmark options
 
+The `grammar` option accepts `all` (the default) or one grammar name. To list the available names, run `bun run benchmark --help`.
+
 For `baseline` and `candidate`, choose one of these targets:
 
 - **`latest`:** Use the latest npm release. The report shows the exact version.
-- **Exact npm version** (for example, `13.3.0`): The runner downloads the release bundle on demand.
-- **`local`:** Benchmark the current working tree, including uncommitted changes.
+- **Exact npm version** (for example, `13.3.0`): Use a specific release.
+- **`local`:** Use the current working tree with all uncommitted changes.
 
 ## Read the results
 
 ### Progress
 
-```text
-[benchmark] Round 1/6 | baseline (13.3.0) | Batches: ...
-```
-
-Each dot marks one completed batch. Each round runs both targets in separate processes, one at a time. The starting target alternates.
+Each progress line shows the grammar, round, and target. Each dot marks one completed batch. Each round measures both targets. The starting target alternates.
 
 ### Role and Target
 
@@ -77,11 +77,11 @@ Each dot marks one completed batch. Each round runs both targets in separate pro
 
 ### Ops/s
 
-Documents per second. **Higher is faster.** One operation assigns the tokens, parses one document, and tests for parser errors.
+**Ops/s** shows how many documents the parser processes per second. **Higher is faster.**
 
 ### µs/doc
 
-Microseconds per document. **Lower is faster.** The timer excludes lexing and warmup.
+**µs/doc** shows the time per document in microseconds. **Lower is faster.** Both metrics exclude lexing and warmup.
 
 ### Relative
 
@@ -107,14 +107,16 @@ The 95% confidence interval (CI) shows how precise the estimated throughput chan
 
 ### Total time
 
-This includes downloads, builds, process startup, warmup, and timed batches.
+Total time covers all grammars in the run. It includes preparation, warmup, and timed batches.
 
 ### Report file
 
-Open the printed `.md` path under `results/` for the run details. Expand **Raw batches** for document counts and durations in execution order.
+The runner writes one Markdown report under `results/`. Each grammar has a separate table, confidence interval, and win count.
+
+Open the `.md` file at the path that the runner prints. Expand **Raw batches** for document counts and durations in execution order.
 
 ## Choose the number of rounds
 
 1. For each scenario, compare the same target against itself (A/A).
 2. Try increasing even round counts, such as 6, 12, and 24. Run each count three times with all other options fixed.
-3. Choose the smallest count that keeps **Relative** between 99.5% and 100.5% in all three runs.
+3. Choose the smallest count that keeps **Relative** between 99.5% and 100.5% for each grammar in all three runs.

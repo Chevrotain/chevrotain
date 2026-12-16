@@ -4,17 +4,18 @@ import { join } from "node:path";
 import { markdownTable } from "markdown-table";
 import { packageDir } from "./targets/resolve.ts";
 import { summarize } from "./statistics.ts";
-import type { Options, Pair, Target } from "./types.ts";
+import type { Options, Pair, RunOptions, Target } from "./types.ts";
 
-export function report(
-  options: Options,
+interface Result {
+  grammar: RunOptions["grammar"];
+  pairs: Pair[];
+}
+
+function formatThroughput(
+  summary: ReturnType<typeof summarize>,
   targets: Record<"baseline" | "candidate", Target>,
-  pairs: Pair[],
-  start: number,
 ) {
-  const summary = summarize(pairs);
-  const elapsedSeconds = (performance.now() - start) / 1000;
-  const table = markdownTable(
+  return markdownTable(
     [
       ["Role", "Target", "Ops/s", "µs/doc", "Relative"],
       ...(["baseline", "candidate"] as const).map((side) => [
@@ -29,19 +30,10 @@ export function report(
     ],
     { align: ["l", "l", "r", "r", "r"] },
   );
-  const range = (values: number[]) =>
-    values.map((n) => `${n.toFixed(3)}%`).join(" to ");
-  const overview = [
-    `# ${options.grammar.toUpperCase()} benchmark: ${options.scenario}`,
-    "",
-    table,
-    "",
-    `- 95% confidence interval: ${range(summary.ci95)}`,
-    `- Candidate wins: ${summary.wins}/${pairs.length}`,
-    `- Total time: ${elapsedSeconds.toFixed(1)} s`,
-  ].join("\n");
+}
 
-  const batches = markdownTable([
+function formatBatches(pairs: Pair[]) {
+  return markdownTable([
     ["Round", "Role", "Batch", "Documents", "Elapsed (ms)"],
     ...pairs.flatMap((pair, round) =>
       pair.order.flatMap((side) =>
@@ -55,6 +47,47 @@ export function report(
       ),
     ),
   ]);
+}
+
+function formatResult(
+  { grammar, pairs }: Result,
+  targets: Record<"baseline" | "candidate", Target>,
+) {
+  const summary = summarize(pairs);
+  const range = summary.ci95.map((n) => `${n.toFixed(3)}%`).join(" to ");
+  const overview = [
+    `## ${grammar.toUpperCase()}`,
+    "",
+    formatThroughput(summary, targets),
+    "",
+    `- 95% confidence interval: ${range}`,
+    `- Candidate wins: ${summary.wins}/${pairs.length}`,
+  ].join("\n");
+  return {
+    overview,
+    section: `${overview}
+
+<details>
+<summary>Raw batches in execution order</summary>
+
+${formatBatches(pairs)}
+
+</details>`,
+    bootstrap: summary.bootstrap,
+  };
+}
+
+export function report(
+  options: Options,
+  targets: Record<"baseline" | "candidate", Target>,
+  results: Result[],
+  start: number,
+) {
+  const sections = results.map((result) => formatResult(result, targets));
+  const { bootstrap } = sections[0];
+  const title = `# Parser benchmark: ${options.scenario}`;
+  const elapsedSeconds = (performance.now() - start) / 1000;
+  const duration = `Total time: ${elapsedSeconds.toFixed(1)} s`;
   const dir = join(packageDir, "results");
   mkdirSync(dir, { recursive: true });
   const path = join(
@@ -63,27 +96,25 @@ export function report(
   );
   writeFileSync(
     path,
-    `${overview}
+    `${title}
+
+${sections.map(({ section }) => section).join("\n\n")}
 
 ## Run details
 
+- ${duration}
 - Arguments: \`${process.argv.slice(2).join(" ")}\`
 - Baseline: \`${targets.baseline.bundle}\`
 - Candidate: \`${targets.candidate.bundle}\`
 - Warmup: ${options.warmupMs} ms per process
 - Batches: ${options.batches} × ${options.batchMs} ms per process
-- Bootstrap: ${summary.bootstrap.samples} samples, seed ${summary.bootstrap.seed}
+- Bootstrap: ${bootstrap.samples} samples, seed ${bootstrap.seed}
 - System: ${platform()} ${release()} (${arch()}), ${cpus()[0]?.model}
 - Runtime: Node.js ${process.version}, V8 ${process.versions.v8}
-
-<details>
-<summary>Raw batches in execution order</summary>
-
-${batches}
-
-</details>
 `,
   );
-  console.log(overview);
+  console.log(
+    [title, ...sections.map(({ overview }) => overview), duration].join("\n\n"),
+  );
   console.log(path);
 }

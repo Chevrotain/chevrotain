@@ -4,11 +4,11 @@ import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { grammars } from "@chevrotain/benchmark-grammars";
 import { measure } from "./measurement.ts";
-import type { Options, Target } from "./types.ts";
+import type { RunOptions, Target } from "./types.ts";
 
 interface WorkerRequest {
   target: Target;
-  options: Options;
+  options: RunOptions;
   expected?: string;
 }
 
@@ -26,7 +26,7 @@ async function runWorker({ target, options, expected }: WorkerRequest) {
   return measure(parser, tokens, options);
 }
 
-async function prepareWorkload(target: Target, options: Options) {
+async function prepareWorkload(target: Target, options: RunOptions) {
   const runtime = await import(pathToFileURL(target.bundle).href);
   const cst = options.scenario === "cst";
   const { parser, lexer, input } = grammars[options.grammar](runtime, cst);
