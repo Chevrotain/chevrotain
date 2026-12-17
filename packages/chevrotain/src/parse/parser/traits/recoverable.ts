@@ -447,7 +447,11 @@ export function attemptInRepetitionRecovery(
   nextToksWalker: typeof AbstractNextTerminalAfterProductionWalker,
   notStuck?: boolean,
 ): void {
-  const ruleCache = (cache[this.currRuleShortName] ??= []);
+  let ruleCache = cache[this.currRuleShortName];
+  if (ruleCache === undefined) {
+    ruleCache = [];
+    cache[this.currRuleShortName] = ruleCache;
+  }
   let firstAfterRepInfo = ruleCache[prodOccurrence];
   if (firstAfterRepInfo === undefined) {
     const currRuleName = this.getCurrRuleFullName();

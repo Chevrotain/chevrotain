@@ -3,7 +3,7 @@
 #### Performance
 
 - `EmbeddedActionsParser` no longer calls empty CST hooks on rule entry and exit.
-- The parser now uses separate caches for each DSL method to speed up lookahead and error recovery in repetitions.
+- The parser now uses separate caches per DSL method for faster lookahead function lookup and repetition error recovery.
 
 The benchmarks measure parsing throughput with `EmbeddedActionsParser` on Node.js TODO. They exclude lexing and concrete syntax tree (CST) construction.
 The table shows the percentage change in median throughput compared with Chevrotain 13.3.0.

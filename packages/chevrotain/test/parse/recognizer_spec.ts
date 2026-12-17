@@ -510,7 +510,7 @@ function defineRecognizerSpecs(
         expect(parser.errors).to.be.empty;
       });
 
-      it("keeps AT_LEAST_ONE_SEP recovery independent of recursive MANY_SEP recovery", () => {
+      it("recovers in both MANY_SEP and AT_LEAST_ONE_SEP in the same rule", () => {
         class SeparatedListsParser extends EmbeddedActionsParser {
           constructor() {
             super(ALL_TOKENS, { recoveryEnabled: true });
@@ -534,14 +534,18 @@ function defineRecognizerSpecs(
         }
 
         const parser = new SeparatedListsParser();
-        // In a-.b+1+.2-, the second "+" must not end the integer list.
+        // Input: a-.b+1+.2-
         parser.input = [
           createTokenInstance(IdentTok, "a"),
+          // MANY_SEP skips the unexpected "-" and resumes at ".b".
           createTokenInstance(MinusTok),
           createTokenInstance(DotTok),
           createTokenInstance(IdentTok, "b"),
           createTokenInstance(PlusTok),
           createTokenInstance(IntTok, "1"),
+          // AT_LEAST_ONE_SEP must skip this "+" and resume at ".2".
+          // Previously (bug), "+" ended the integer list early because recovery
+          // used the cached token that follows MANY_SEP instead of AT_LEAST_ONE_SEP.
           createTokenInstance(PlusTok),
           createTokenInstance(DotTok),
           createTokenInstance(IntTok, "2"),

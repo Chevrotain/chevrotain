@@ -78,7 +78,8 @@ export class LooksAhead {
             });
 
             const ruleIdx = this.fullRuleNameToShort[currRule.name];
-            (this.orCache[ruleIdx] ??= [])[currProd.idx] = laFunc;
+            this.orCache[ruleIdx] ??= [];
+            this.orCache[ruleIdx][currProd.idx] = laFunc;
           });
         });
 
@@ -160,7 +161,8 @@ export class LooksAhead {
           prodType,
         });
         const ruleIdx = this.fullRuleNameToShort[rule.name];
-        (methodCache[ruleIdx] ??= [])[prodOccurrence] = laFunc;
+        methodCache[ruleIdx] ??= [];
+        methodCache[ruleIdx][prodOccurrence] = laFunc;
       },
     );
   }
