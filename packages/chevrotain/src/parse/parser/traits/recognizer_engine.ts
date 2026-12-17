@@ -18,14 +18,6 @@ import {
 } from "@chevrotain/types";
 
 import {
-  AT_LEAST_ONE_IDX,
-  AT_LEAST_ONE_SEP_IDX,
-  MANY_IDX,
-  MANY_SEP_IDX,
-  OPTION_IDX,
-  OR_IDX,
-} from "../../grammar/keys.js";
-import {
   isRecognitionException,
   MismatchedTokenException,
   NotAllInputParsedException,
@@ -33,6 +25,7 @@ import {
 import { PROD_TYPE } from "../../grammar/lookahead.js";
 import {
   AbstractNextTerminalAfterProductionWalker,
+  IFirstAfterRepetition,
   NextTerminalAfterAtLeastOneSepWalker,
   NextTerminalAfterAtLeastOneWalker,
   NextTerminalAfterManySepWalker,
@@ -333,17 +326,7 @@ export class RecognizerEngine {
     actionORMethodDef: GrammarAction<OUT> | DSLMethodOpts<OUT>,
     occurrence: number,
   ): OUT | undefined {
-    const key = OPTION_IDX | occurrence;
-    return this.optionInternalLogic(actionORMethodDef, occurrence, key);
-  }
-
-  optionInternalLogic<OUT>(
-    this: MixedInParser,
-    actionORMethodDef: GrammarAction<OUT> | DSLMethodOpts<OUT>,
-    occurrence: number,
-    key: number,
-  ): OUT | undefined {
-    let lookAheadFunc = this.currRuleLookaheadFuncs[key];
+    let lookAheadFunc = this.optionCache[this.currRuleShortName][occurrence];
     let action: GrammarAction<OUT>;
     if (typeof actionORMethodDef !== "function") {
       action = actionORMethodDef.DEF;
@@ -370,17 +353,8 @@ export class RecognizerEngine {
     prodOccurrence: number,
     actionORMethodDef: GrammarAction<OUT> | DSLMethodOptsWithErr<OUT>,
   ): void {
-    const key = AT_LEAST_ONE_IDX | prodOccurrence;
-    return this.atLeastOneInternalLogic(prodOccurrence, actionORMethodDef, key);
-  }
-
-  atLeastOneInternalLogic<OUT>(
-    this: MixedInParser,
-    prodOccurrence: number,
-    actionORMethodDef: GrammarAction<OUT> | DSLMethodOptsWithErr<OUT>,
-    key: number,
-  ): void {
-    let lookAheadFunc = this.currRuleLookaheadFuncs[key];
+    let lookAheadFunc =
+      this.atLeastOneCache[this.currRuleShortName][prodOccurrence];
     let action;
     if (typeof actionORMethodDef !== "function") {
       action = actionORMethodDef.DEF;
@@ -421,7 +395,7 @@ export class RecognizerEngine {
       this.atLeastOneInternal,
       [prodOccurrence, actionORMethodDef],
       <any>lookAheadFunc,
-      AT_LEAST_ONE_IDX,
+      this.firstAfterAtLeastOneCache,
       prodOccurrence,
       NextTerminalAfterAtLeastOneWalker,
     );
@@ -432,20 +406,11 @@ export class RecognizerEngine {
     prodOccurrence: number,
     options: AtLeastOneSepMethodOpts<OUT>,
   ): void {
-    const key = AT_LEAST_ONE_SEP_IDX | prodOccurrence;
-    this.atLeastOneSepFirstInternalLogic(prodOccurrence, options, key);
-  }
-
-  atLeastOneSepFirstInternalLogic<OUT>(
-    this: MixedInParser,
-    prodOccurrence: number,
-    options: AtLeastOneSepMethodOpts<OUT>,
-    key: number,
-  ): void {
     const action = options.DEF;
     const separator = options.SEP;
 
-    const firstIterationLookaheadFunc = this.currRuleLookaheadFuncs[key];
+    const firstIterationLookaheadFunc =
+      this.atLeastOneSepCache[this.currRuleShortName][prodOccurrence];
 
     // 1st iteration
     if (firstIterationLookaheadFunc.call(this) === true) {
@@ -475,9 +440,10 @@ export class RecognizerEngine {
           separatorLookAheadFunc,
           action,
           NextTerminalAfterAtLeastOneSepWalker,
+          this.firstAfterAtLeastOneSepCache,
         ],
         separatorLookAheadFunc,
-        AT_LEAST_ONE_SEP_IDX,
+        this.firstAfterAtLeastOneSepCache,
         prodOccurrence,
         NextTerminalAfterAtLeastOneSepWalker,
       );
@@ -495,17 +461,8 @@ export class RecognizerEngine {
     prodOccurrence: number,
     actionORMethodDef: GrammarAction<OUT> | DSLMethodOpts<OUT>,
   ): void {
-    const key = MANY_IDX | prodOccurrence;
-    return this.manyInternalLogic(prodOccurrence, actionORMethodDef, key);
-  }
-
-  manyInternalLogic<OUT>(
-    this: MixedInParser,
-    prodOccurrence: number,
-    actionORMethodDef: GrammarAction<OUT> | DSLMethodOpts<OUT>,
-    key: number,
-  ) {
-    let lookaheadFunction = this.currRuleLookaheadFuncs[key];
+    let lookaheadFunction =
+      this.manyCache[this.currRuleShortName][prodOccurrence];
     let action;
     if (typeof actionORMethodDef !== "function") {
       action = actionORMethodDef.DEF;
@@ -531,7 +488,7 @@ export class RecognizerEngine {
       this.manyInternal,
       [prodOccurrence, actionORMethodDef],
       <any>lookaheadFunction,
-      MANY_IDX,
+      this.firstAfterManyCache,
       prodOccurrence,
       NextTerminalAfterManyWalker,
       // The notStuck parameter is only relevant when "attemptInRepetitionRecovery"
@@ -548,19 +505,10 @@ export class RecognizerEngine {
     prodOccurrence: number,
     options: ManySepMethodOpts<OUT>,
   ): void {
-    const key = MANY_SEP_IDX | prodOccurrence;
-    this.manySepFirstInternalLogic(prodOccurrence, options, key);
-  }
-
-  manySepFirstInternalLogic<OUT>(
-    this: MixedInParser,
-    prodOccurrence: number,
-    options: ManySepMethodOpts<OUT>,
-    key: number,
-  ): void {
     const action = options.DEF;
     const separator = options.SEP;
-    const firstIterationLaFunc = this.currRuleLookaheadFuncs[key];
+    const firstIterationLaFunc =
+      this.manySepCache[this.currRuleShortName][prodOccurrence];
 
     // 1st iteration
     if (firstIterationLaFunc.call(this) === true) {
@@ -587,9 +535,10 @@ export class RecognizerEngine {
           separatorLookAheadFunc,
           action,
           NextTerminalAfterManySepWalker,
+          this.firstAfterManySepCache,
         ],
         separatorLookAheadFunc,
-        MANY_SEP_IDX,
+        this.firstAfterManySepCache,
         prodOccurrence,
         NextTerminalAfterManySepWalker,
       );
@@ -603,6 +552,7 @@ export class RecognizerEngine {
     separatorLookAheadFunc: () => boolean,
     action: GrammarAction<OUT>,
     nextTerminalAfterWalker: typeof AbstractNextTerminalAfterProductionWalker,
+    cache: IFirstAfterRepetition[][],
   ): void {
     while (separatorLookAheadFunc()) {
       // note that this CONSUME will never enter recovery because
@@ -625,9 +575,10 @@ export class RecognizerEngine {
         separatorLookAheadFunc,
         action,
         nextTerminalAfterWalker,
+        cache,
       ],
       separatorLookAheadFunc,
-      AT_LEAST_ONE_SEP_IDX,
+      cache,
       prodOccurrence,
       nextTerminalAfterWalker,
     );
@@ -648,10 +599,9 @@ export class RecognizerEngine {
     altsOrOpts: IOrAlt<any>[] | OrMethodOpts<unknown>,
     occurrence: number,
   ): T {
-    const key = OR_IDX | occurrence;
     const alts = Array.isArray(altsOrOpts) ? altsOrOpts : altsOrOpts.DEF;
 
-    const laFunc = this.currRuleLookaheadFuncs[key];
+    const laFunc = this.orCache[this.currRuleShortName][occurrence];
     const altIdxToTake = laFunc.call(this, alts);
     if (altIdxToTake !== undefined) {
       const chosenAlternative: any = alts[altIdxToTake];
@@ -666,12 +616,9 @@ export class RecognizerEngine {
   ruleFinallyStateUpdate(this: MixedInParser): void {
     this.RULE_STACK_IDX--;
 
-    // Restore the parent rule's cached index and lookahead table. When the stack
-    // is empty, stale values are harmless because the next rule entry replaces them.
+    // Keep the root rule index for redundant-input errors after parsing.
     if (this.RULE_STACK_IDX >= 0) {
       this.currRuleShortName = this.RULE_STACK[this.RULE_STACK_IDX];
-      this.currRuleLookaheadFuncs =
-        this.lookAheadFuncsCache[this.currRuleShortName];
     }
   }
 
@@ -826,11 +773,8 @@ export class RecognizerEngine {
       this.RULE_STACK[i] = saved[i];
     }
     this.RULE_STACK_IDX = saved.length - 1;
-    // Restore the current-rule caches from the restored stack.
     if (this.RULE_STACK_IDX >= 0) {
       this.currRuleShortName = this.RULE_STACK[this.RULE_STACK_IDX];
-      this.currRuleLookaheadFuncs =
-        this.lookAheadFuncsCache[this.currRuleShortName];
     }
   }
 
@@ -843,7 +787,6 @@ export class RecognizerEngine {
     this.RULE_OCCURRENCE_STACK[depth] = idxInCallingRule;
     this.RULE_STACK[depth] = shortName;
     this.currRuleShortName = shortName;
-    this.currRuleLookaheadFuncs = this.lookAheadFuncsCache[shortName];
   }
 
   isBackTracking(this: MixedInParser): boolean {
@@ -867,7 +810,6 @@ export class RecognizerEngine {
     this.resetLexerState();
     this.subruleIdx = 0;
     this.currRuleShortName = -1;
-    this.currRuleLookaheadFuncs = [];
     this.isBackTrackingStack = [];
     this.errors = [];
     // Reset the shared depth index but keep arrays allocated to avoid re-allocation.

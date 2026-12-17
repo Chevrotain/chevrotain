@@ -14,6 +14,7 @@ const optionsSchema = z.strictObject({
   candidate: target,
   grammar: z.enum(["all", ...grammarNames]).default("all"),
   scenario: z.enum(["parse", "cst"]),
+  recoveryEnabled: z.boolean().default(false),
   rounds: positiveInt.multipleOf(
     2,
     "Use an even number of rounds so each target runs first equally often.",
@@ -40,6 +41,7 @@ function command() {
       once,
     )
     .option("--scenario <parse|cst>", "Parser mode", once)
+    .option("--recovery-enabled", "Enable parser error recovery", once)
     .option("--rounds <n>", "Even number of paired rounds", numeric)
     .option("--warmup-ms <n>", "Warmup per process in milliseconds", numeric)
     .option("--batch-ms <n>", "Minimum batch duration in milliseconds", numeric)

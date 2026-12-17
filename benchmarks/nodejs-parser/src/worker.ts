@@ -34,6 +34,7 @@ async function prepareWorkload({ target, options, inputPath }: WorkerRequest) {
   const { parser, lexer } = grammars[options.grammar].createGrammar(
     runtime,
     cst,
+    options.recoveryEnabled,
   );
   const { tokens, errors } = lexer.tokenize(readFileSync(inputPath, "utf8"));
   assert.deepEqual(errors, []);

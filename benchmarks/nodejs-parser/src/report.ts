@@ -85,7 +85,8 @@ export function report(
 ) {
   const sections = results.map((result) => formatResult(result, targets));
   const { bootstrap } = sections[0];
-  const title = `# Parser benchmark: ${options.scenario}`;
+  const recovery = options.recoveryEnabled ? "enabled" : "disabled";
+  const title = `# Parser benchmark: ${options.scenario} (recovery ${recovery})`;
   const elapsedSeconds = (performance.now() - start) / 1000;
   const duration = `Total time: ${elapsedSeconds.toFixed(1)} s`;
   const dir = join(packageDir, "results");

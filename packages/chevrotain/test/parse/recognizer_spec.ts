@@ -22,7 +22,6 @@ import {
   TokenType,
 } from "@chevrotain/types";
 import { MixedInParser } from "../../src/parse/parser/traits/parser_traits";
-import { AT_LEAST_ONE_IDX, MANY_IDX } from "../../src/parse/grammar/keys.js";
 
 function defineRecognizerSpecs(
   contextName: string,
@@ -492,8 +491,7 @@ function defineRecognizerSpecs(
           }
 
           public topRule = this.RULE("topRule", () => {
-            // Both repetitions use occurrence 0,
-            // so to work properly the DSL method must be part of the cache key.
+            // Both methods use occurrence 0 but have different following tokens.
             this.MANY(() => this.CONSUME(IdentTok));
             this.CONSUME(PlusTok);
             this.AT_LEAST_ONE(() => this.CONSUME(MinusTok));
@@ -506,11 +504,59 @@ function defineRecognizerSpecs(
         );
         parser.topRule();
 
-        const cache = (parser as any).firstAfterRepMap[0];
-        // MANY is followed by PlusTok, while AT_LEAST_ONE ends the rule.
-        expect(cache[MANY_IDX].token).to.equal(PlusTok);
-        expect(cache[AT_LEAST_ONE_IDX].isEndOfRule).to.equal(true);
+        const caches = parser as unknown as MixedInParser;
+        expect(caches.firstAfterManyCache[0][0].token).to.equal(PlusTok);
+        expect(caches.firstAfterAtLeastOneCache[0][0].isEndOfRule).to.be.true;
         expect(parser.errors).to.be.empty;
+      });
+
+      it("recovers in both MANY_SEP and AT_LEAST_ONE_SEP in the same rule", () => {
+        class SeparatedListsParser extends EmbeddedActionsParser {
+          constructor() {
+            super(ALL_TOKENS, { recoveryEnabled: true });
+            this.performSelfAnalysis();
+          }
+
+          public topRule = this.RULE("topRule", () => {
+            const items: string[] = [];
+            this.MANY_SEP({
+              SEP: DotTok,
+              DEF: () => items.push(this.CONSUME(IdentTok).image),
+            });
+            this.CONSUME(PlusTok);
+            this.AT_LEAST_ONE_SEP({
+              SEP: DotTok,
+              DEF: () => items.push(this.CONSUME(IntTok).image),
+            });
+            this.CONSUME(MinusTok);
+            return items;
+          });
+        }
+
+        const parser = new SeparatedListsParser();
+        // Input: a-.b+1+.2-
+        parser.input = [
+          createTokenInstance(IdentTok, "a"),
+          // MANY_SEP skips the unexpected "-" and resumes at ".b".
+          createTokenInstance(MinusTok),
+          createTokenInstance(DotTok),
+          createTokenInstance(IdentTok, "b"),
+          createTokenInstance(PlusTok),
+          createTokenInstance(IntTok, "1"),
+          // AT_LEAST_ONE_SEP must skip this "+" and resume at ".2".
+          // Previously (bug), "+" ended the integer list early because recovery
+          // used the cached token that follows MANY_SEP instead of AT_LEAST_ONE_SEP.
+          createTokenInstance(PlusTok),
+          createTokenInstance(DotTok),
+          createTokenInstance(IntTok, "2"),
+          createTokenInstance(MinusTok),
+        ];
+
+        expect(parser.topRule()).to.deep.equal(["a", "b", "1", "2"]);
+        expect(parser.errors.map((error) => error.token)).to.deep.equal([
+          parser.input[1],
+          parser.input[6],
+        ]);
       });
 
       it("can disable in-repetition recovery for MANY grammar rule", () => {

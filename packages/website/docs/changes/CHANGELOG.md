@@ -2,8 +2,31 @@
 
 #### Performance
 
-- `EmbeddedActionsParser` no longer calls empty CST hooks on rule entry and exit.
-  - On Node.js 26.15.0, median parsing throughput (excluding lexing) increased by 1.2% in the JSON benchmark and 1.1% in the CSS benchmark.
+**Parser optimizations**
+
+- The parser now uses [one depth counter for both the rule and occurrence stacks](https://github.com/Chevrotain/chevrotain/commit/28d732df2623171c80a66a35f4c5372181b0ca3f).
+- `EmbeddedActionsParser` [no longer calls empty CST hooks](https://github.com/Chevrotain/chevrotain/commit/5780f2805fee4edcc1aa7faa6504d8ebd52527f9) on rule entry and exit.
+- The parser now uses [separate caches per DSL method](https://github.com/Chevrotain/chevrotain/pull/2208) for faster lookahead function lookup and repetition error recovery.
+
+**Combined throughput gains over Chevrotain 13.3.0**
+
+The benchmarks measure parsing-only throughput with `EmbeddedActionsParser` on Node.js v24.22.1 (Apple M1 Max).
+
+| Error recovery |   JSON |    CSS | ECMAScript 5 |
+| -------------- | -----: | -----: | -----------: |
+| Disabled       | +19.4% |  +8.1% |        +7.7% |
+| Enabled        | +18.8% | +17.0% |       +11.4% |
+
+**Notes:**
+
+- The benchmarks time only the parsing step, without lexing or building a concrete syntax tree (CST).
+- Each value shows the median percentage increase in throughput over Chevrotain 13.3.0 across 18 paired rounds.
+
+#### Bug Fixes
+
+- During error recovery, the parser now distinguishes the tokens that end two lists in the same rule.
+  - The bug affected `MANY_SEP` and `AT_LEAST_ONE_SEP` with the same occurrence index.
+  - For example, the first list ends with `+` and the second ends with `-`. Previously, the parser sometimes treated `+` as the end of both lists.
 
 #### Documentation
 

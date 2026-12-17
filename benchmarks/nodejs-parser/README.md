@@ -44,6 +44,7 @@ export default {
   candidate: "local",
   grammar: "all",
   scenario: "cst",
+  recoveryEnabled: false,
   rounds: 24,
   warmupMs: 300,
   batchMs: 80,

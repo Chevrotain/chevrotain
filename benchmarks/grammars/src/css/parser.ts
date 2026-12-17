@@ -6,6 +6,7 @@ export function createParser(
   runtime: typeof Chevrotain,
   vocabulary: ReturnType<typeof createVocabulary>,
   outputCst: boolean,
+  recoveryEnabled: boolean,
 ) {
   const {
     CharsetSym,
@@ -84,7 +85,7 @@ export function createParser(
     declare hexcolor: () => void;
 
     constructor() {
-      super(Object.values(vocabulary));
+      super(Object.values(vocabulary), { recoveryEnabled });
       const $ = this;
       $.RULE(this.rootRuleName, () => {
         $.OPTION(() => $.SUBRULE($.charsetHeader));
