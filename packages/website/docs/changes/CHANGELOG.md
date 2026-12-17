@@ -1,4 +1,4 @@
-## X.Y.Z (INSERT_DATE_HERE)
+## 13.4.0 (12-17-2026)
 
 #### Performance
 
