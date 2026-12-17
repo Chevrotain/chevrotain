@@ -3,7 +3,21 @@
 #### Performance
 
 - `EmbeddedActionsParser` no longer calls empty CST hooks on rule entry and exit.
-  - On Node.js 26.15.0, median parsing throughput (excluding lexing) increased by 1.2% in the JSON benchmark and 1.1% in the CSS benchmark.
+- The parser now uses separate caches for each DSL method to speed up lookahead and error recovery in repetitions.
+
+The benchmarks measure parsing throughput with `EmbeddedActionsParser` on Node.js TODO. They exclude lexing and concrete syntax tree (CST) construction.
+The table shows the percentage change in median throughput compared with Chevrotain 13.3.0.
+
+| Error recovery | JSON |  CSS | ECMAScript 5 |
+| -------------- | ---: | ---: | -----------: |
+| Disabled       | TODO | TODO |         TODO |
+| Enabled        | TODO | TODO |         TODO |
+
+#### Bug Fixes
+
+- During error recovery, the parser now distinguishes the tokens that end two lists in the same rule.
+  - The bug affected `MANY_SEP` and `AT_LEAST_ONE_SEP` with the same occurrence index.
+  - For example, the first list ends with `+` and the second ends with `-`. Previously, the parser sometimes treated `+` as the end of both lists.
 
 #### Documentation
 

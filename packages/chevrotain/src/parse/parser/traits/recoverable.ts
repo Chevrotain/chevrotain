@@ -42,11 +42,17 @@ export class InRuleRecoveryException extends Error {
  */
 export class Recoverable {
   recoveryEnabled: boolean;
-  firstAfterRepMap: IFirstAfterRepetition[][];
+  firstAfterManyCache: IFirstAfterRepetition[][];
+  firstAfterManySepCache: IFirstAfterRepetition[][];
+  firstAfterAtLeastOneCache: IFirstAfterRepetition[][];
+  firstAfterAtLeastOneSepCache: IFirstAfterRepetition[][];
   resyncFollows: Record<string, TokenType[]>;
 
   initRecoverable(config: IParserConfig) {
-    this.firstAfterRepMap = [];
+    this.firstAfterManyCache = [];
+    this.firstAfterManySepCache = [];
+    this.firstAfterAtLeastOneCache = [];
+    this.firstAfterAtLeastOneSepCache = [];
     this.resyncFollows = {};
 
     this.recoveryEnabled = Object.hasOwn(config, "recoveryEnabled")
@@ -393,7 +399,7 @@ export class Recoverable {
     prodFunc: Function,
     args: any[],
     lookaheadFunc: () => boolean,
-    dslMethodIdx: number,
+    cache: IFirstAfterRepetition[][],
     prodOccurrence: number,
     nextToksWalker: typeof AbstractNextTerminalAfterProductionWalker,
     notStuck?: boolean,
@@ -436,21 +442,20 @@ export function attemptInRepetitionRecovery(
   prodFunc: Function,
   args: any[],
   lookaheadFunc: () => boolean,
-  dslMethodIdx: number,
+  cache: IFirstAfterRepetition[][],
   prodOccurrence: number,
   nextToksWalker: typeof AbstractNextTerminalAfterProductionWalker,
   notStuck?: boolean,
 ): void {
-  const key = dslMethodIdx | prodOccurrence;
-  const ruleCache = (this.firstAfterRepMap[this.currRuleShortName] ??= []);
-  let firstAfterRepInfo = ruleCache[key];
+  const ruleCache = (cache[this.currRuleShortName] ??= []);
+  let firstAfterRepInfo = ruleCache[prodOccurrence];
   if (firstAfterRepInfo === undefined) {
     const currRuleName = this.getCurrRuleFullName();
     const ruleGrammar = this.getGAstProductions()[currRuleName];
     const walker: AbstractNextTerminalAfterProductionWalker =
       new nextToksWalker(ruleGrammar, prodOccurrence);
     firstAfterRepInfo = walker.startWalking();
-    ruleCache[key] = firstAfterRepInfo;
+    ruleCache[prodOccurrence] = firstAfterRepInfo;
   }
 
   let expectTokAfterLastMatch = firstAfterRepInfo.token;

@@ -22,7 +22,6 @@ import {
   TokenType,
 } from "@chevrotain/types";
 import { MixedInParser } from "../../src/parse/parser/traits/parser_traits";
-import { AT_LEAST_ONE_IDX, MANY_IDX } from "../../src/parse/grammar/keys.js";
 
 function defineRecognizerSpecs(
   contextName: string,
@@ -492,8 +491,7 @@ function defineRecognizerSpecs(
           }
 
           public topRule = this.RULE("topRule", () => {
-            // Both repetitions use occurrence 0,
-            // so to work properly the DSL method must be part of the cache key.
+            // Both methods use occurrence 0 but have different following tokens.
             this.MANY(() => this.CONSUME(IdentTok));
             this.CONSUME(PlusTok);
             this.AT_LEAST_ONE(() => this.CONSUME(MinusTok));
@@ -506,10 +504,9 @@ function defineRecognizerSpecs(
         );
         parser.topRule();
 
-        const cache = (parser as any).firstAfterRepMap[0];
-        // MANY is followed by PlusTok, while AT_LEAST_ONE ends the rule.
-        expect(cache[MANY_IDX].token).to.equal(PlusTok);
-        expect(cache[AT_LEAST_ONE_IDX].isEndOfRule).to.equal(true);
+        const caches = parser as unknown as MixedInParser;
+        expect(caches.firstAfterManyCache[0][0].token).to.equal(PlusTok);
+        expect(caches.firstAfterAtLeastOneCache[0][0].isEndOfRule).to.be.true;
         expect(parser.errors).to.be.empty;
       });
 

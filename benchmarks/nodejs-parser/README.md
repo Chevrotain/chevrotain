@@ -44,6 +44,7 @@ export default {
   candidate: "local",
   grammar: "all",
   scenario: "cst",
+  recoveryEnabled: false,
   rounds: 24,
   warmupMs: 300,
   batchMs: 80,
@@ -60,6 +61,8 @@ bun run benchmark --config ./myConfig.mjs
 ## Benchmark options
 
 The `grammar` option accepts `all` (the default) or one grammar name. To list the available names, run `bun run benchmark --help`.
+
+By default, both targets disable parser error recovery. To enable recovery for both targets, add `--recovery-enabled` to the CLI command or set `recoveryEnabled: true` in the configuration file. The report title shows the recovery mode.
 
 For `baseline` and `candidate`, choose one of these targets:
 

@@ -4,10 +4,17 @@ import { createParser } from "./parser.ts";
 
 export const input = new URL("./inputs/14kib.css", import.meta.url);
 
-export function createGrammar(runtime: typeof Chevrotain, outputCst: boolean) {
+export function createGrammar(
+  runtime: typeof Chevrotain,
+  outputCst: boolean,
+  recoveryEnabled: boolean,
+) {
   const vocabulary = createVocabulary(runtime);
   const lexer = new runtime.Lexer(Object.values(vocabulary), {
     positionTracking: "onlyOffset",
   });
-  return { lexer, parser: createParser(runtime, vocabulary, outputCst) };
+  return {
+    lexer,
+    parser: createParser(runtime, vocabulary, outputCst, recoveryEnabled),
+  };
 }

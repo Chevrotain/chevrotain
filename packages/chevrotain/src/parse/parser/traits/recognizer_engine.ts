@@ -18,12 +18,6 @@ import {
 } from "@chevrotain/types";
 
 import {
-  AT_LEAST_ONE_IDX,
-  AT_LEAST_ONE_SEP_IDX,
-  MANY_IDX,
-  MANY_SEP_IDX,
-} from "../../grammar/keys.js";
-import {
   isRecognitionException,
   MismatchedTokenException,
   NotAllInputParsedException,
@@ -31,6 +25,7 @@ import {
 import { PROD_TYPE } from "../../grammar/lookahead.js";
 import {
   AbstractNextTerminalAfterProductionWalker,
+  IFirstAfterRepetition,
   NextTerminalAfterAtLeastOneSepWalker,
   NextTerminalAfterAtLeastOneWalker,
   NextTerminalAfterManySepWalker,
@@ -400,7 +395,7 @@ export class RecognizerEngine {
       this.atLeastOneInternal,
       [prodOccurrence, actionORMethodDef],
       <any>lookAheadFunc,
-      AT_LEAST_ONE_IDX,
+      this.firstAfterAtLeastOneCache,
       prodOccurrence,
       NextTerminalAfterAtLeastOneWalker,
     );
@@ -445,9 +440,10 @@ export class RecognizerEngine {
           separatorLookAheadFunc,
           action,
           NextTerminalAfterAtLeastOneSepWalker,
+          this.firstAfterAtLeastOneSepCache,
         ],
         separatorLookAheadFunc,
-        AT_LEAST_ONE_SEP_IDX,
+        this.firstAfterAtLeastOneSepCache,
         prodOccurrence,
         NextTerminalAfterAtLeastOneSepWalker,
       );
@@ -492,7 +488,7 @@ export class RecognizerEngine {
       this.manyInternal,
       [prodOccurrence, actionORMethodDef],
       <any>lookaheadFunction,
-      MANY_IDX,
+      this.firstAfterManyCache,
       prodOccurrence,
       NextTerminalAfterManyWalker,
       // The notStuck parameter is only relevant when "attemptInRepetitionRecovery"
@@ -539,9 +535,10 @@ export class RecognizerEngine {
           separatorLookAheadFunc,
           action,
           NextTerminalAfterManySepWalker,
+          this.firstAfterManySepCache,
         ],
         separatorLookAheadFunc,
-        MANY_SEP_IDX,
+        this.firstAfterManySepCache,
         prodOccurrence,
         NextTerminalAfterManySepWalker,
       );
@@ -555,6 +552,7 @@ export class RecognizerEngine {
     separatorLookAheadFunc: () => boolean,
     action: GrammarAction<OUT>,
     nextTerminalAfterWalker: typeof AbstractNextTerminalAfterProductionWalker,
+    cache: IFirstAfterRepetition[][],
   ): void {
     while (separatorLookAheadFunc()) {
       // note that this CONSUME will never enter recovery because
@@ -577,9 +575,10 @@ export class RecognizerEngine {
         separatorLookAheadFunc,
         action,
         nextTerminalAfterWalker,
+        cache,
       ],
       separatorLookAheadFunc,
-      AT_LEAST_ONE_SEP_IDX,
+      cache,
       prodOccurrence,
       nextTerminalAfterWalker,
     );
