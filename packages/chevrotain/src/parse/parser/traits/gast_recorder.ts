@@ -37,6 +37,7 @@ import {
   createToken,
   createTokenInstance,
 } from "../../../scan/tokens_public.js";
+import { MAX_METHOD_IDX } from "../../grammar/keys.js";
 import { END_OF_FILE } from "../parser.js";
 import { ParserMethodInternal } from "../types.js";
 
@@ -47,7 +48,6 @@ const RECORDING_NULL_OBJECT = {
 Object.freeze(RECORDING_NULL_OBJECT);
 
 const HANDLE_SEPARATOR = true;
-const MAX_METHOD_IDX = 255;
 
 const RFT = createToken({ name: "RECORDING_PHASE_TOKEN", pattern: Lexer.NA });
 augmentTokenTypes([RFT]);

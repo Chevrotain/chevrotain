@@ -513,6 +513,51 @@ function defineRecognizerSpecs(
         expect(parser.errors).to.be.empty;
       });
 
+      it("keeps AT_LEAST_ONE_SEP recovery independent of recursive MANY_SEP recovery", () => {
+        class SeparatedListsParser extends EmbeddedActionsParser {
+          constructor() {
+            super(ALL_TOKENS, { recoveryEnabled: true });
+            this.performSelfAnalysis();
+          }
+
+          public topRule = this.RULE("topRule", () => {
+            const items: string[] = [];
+            this.MANY_SEP({
+              SEP: DotTok,
+              DEF: () => items.push(this.CONSUME(IdentTok).image),
+            });
+            this.CONSUME(PlusTok);
+            this.AT_LEAST_ONE_SEP({
+              SEP: DotTok,
+              DEF: () => items.push(this.CONSUME(IntTok).image),
+            });
+            this.CONSUME(MinusTok);
+            return items;
+          });
+        }
+
+        const parser = new SeparatedListsParser();
+        // In a-.b+1+.2-, the second "+" must not end the integer list.
+        parser.input = [
+          createTokenInstance(IdentTok, "a"),
+          createTokenInstance(MinusTok),
+          createTokenInstance(DotTok),
+          createTokenInstance(IdentTok, "b"),
+          createTokenInstance(PlusTok),
+          createTokenInstance(IntTok, "1"),
+          createTokenInstance(PlusTok),
+          createTokenInstance(DotTok),
+          createTokenInstance(IntTok, "2"),
+          createTokenInstance(MinusTok),
+        ];
+
+        expect(parser.topRule()).to.deep.equal(["a", "b", "1", "2"]);
+        expect(parser.errors.map((error) => error.token)).to.deep.equal([
+          parser.input[1],
+          parser.input[6],
+        ]);
+      });
+
       it("can disable in-repetition recovery for MANY grammar rule", () => {
         // a.b+.c
         const input = [
