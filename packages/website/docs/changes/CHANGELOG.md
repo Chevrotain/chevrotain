@@ -2,16 +2,25 @@
 
 #### Performance
 
-- `EmbeddedActionsParser` no longer calls empty CST hooks on rule entry and exit.
-- The parser now uses separate caches per DSL method for faster lookahead function lookup and repetition error recovery.
+**Parser optimizations**
 
-The benchmarks measure parsing throughput with `EmbeddedActionsParser` on Node.js TODO. They exclude lexing and concrete syntax tree (CST) construction.
-The table shows the percentage change in median throughput compared with Chevrotain 13.3.0.
+- The parser now uses [one depth counter for both the rule and occurrence stacks](https://github.com/Chevrotain/chevrotain/commit/28d732df2623171c80a66a35f4c5372181b0ca3f).
+- `EmbeddedActionsParser` [no longer calls empty CST hooks](https://github.com/Chevrotain/chevrotain/commit/5780f2805fee4edcc1aa7faa6504d8ebd52527f9) on rule entry and exit.
+- The parser now uses [separate caches per DSL method](https://github.com/Chevrotain/chevrotain/pull/2208) for faster lookahead function lookup and repetition error recovery.
 
-| Error recovery | JSON |  CSS | ECMAScript 5 |
-| -------------- | ---: | ---: | -----------: |
-| Disabled       | TODO | TODO |         TODO |
-| Enabled        | TODO | TODO |         TODO |
+**Combined throughput gains over Chevrotain 13.3.0**
+
+The benchmarks measure parsing-only throughput with `EmbeddedActionsParser` on Node.js v24.22.1 (Apple M1 Max).
+
+| Error recovery |   JSON |    CSS | ECMAScript 5 |
+| -------------- | -----: | -----: | -----------: |
+| Disabled       | +19.4% |  +8.1% |        +7.7% |
+| Enabled        | +18.8% | +17.0% |       +11.4% |
+
+**Notes:**
+
+- The benchmarks time only the parsing step, without lexing or building a concrete syntax tree (CST).
+- Each value shows the median percentage increase in throughput over Chevrotain 13.3.0 across 18 paired rounds.
 
 #### Bug Fixes
 
