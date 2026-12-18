@@ -7,11 +7,13 @@
   },
   "scripts": {
     "benchmark": "node ./src/cli.ts",
-    "bench:calibration": "node ./src/cli.ts --config ./configs/parse_calibration.mjs",
-    "bench:parse": "node ./src/cli.ts --config ./configs/parse.mjs",
-    "bench:cst": "node ./src/cli.ts --config ./configs/cst.mjs",
+    "bench:calibration": "node ./src/cli.ts --config ./configs/parser_calibration.mjs",
+    "bench:parser": "node ./src/cli.ts --config ./configs/parser.mjs",
+    "bench:parser-cst": "node ./src/cli.ts --config ./configs/parser_cst.mjs",
+    "bench:parser-init": "node ./src/cli.ts --config ./configs/parser_init.mjs",
+    "bench:parser-init:calibration": "node ./src/cli.ts --config ./configs/parser_init_calibration.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "node ./src/cli.ts --config ./configs/ci_calibration.mjs",
+    "test": "node ./src/cli.ts --config ./configs/ci_calibration.mjs && node ./src/cli.ts --config ./configs/ci_parser_cst.mjs && node ./src/cli.ts --config ./configs/ci_parser_init.mjs",
     "ci": "bun run typecheck && bun run test"
   },
   "dependencies": {

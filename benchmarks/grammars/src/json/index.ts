@@ -1,6 +1,6 @@
 import type * as Chevrotain from "@chevrotain/types";
 import { createVocabulary } from "./lexer.ts";
-import { createParser } from "./parser.ts";
+import { defineParser } from "./parser.ts";
 
 export const input = new URL("./inputs/31kib.json", import.meta.url);
 
@@ -15,6 +15,6 @@ export function createGrammar(
   });
   return {
     lexer,
-    parser: createParser(runtime, vocabulary, outputCst, recoveryEnabled),
+    Parser: defineParser(runtime, vocabulary, outputCst, recoveryEnabled),
   };
 }

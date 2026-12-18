@@ -7,11 +7,13 @@ export interface Target {
 
 export interface Batch {
   elapsedMs: number;
-  documents: number;
+  count: number;
 }
+
+export type Measurements = { coldMs: number } | Batch[];
 
 export interface Pair {
   order: ("baseline" | "candidate")[];
-  baseline: Batch[];
-  candidate: Batch[];
+  baseline: Measurements;
+  candidate: Measurements;
 }

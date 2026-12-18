@@ -1,7 +1,7 @@
 import type * as Chevrotain from "@chevrotain/types";
 import type { createVocabulary } from "./lexer.ts";
 
-export function createParser(
+export function defineParser(
   runtime: typeof Chevrotain,
   vocabulary: ReturnType<typeof createVocabulary>,
   outputCst: boolean,
@@ -25,6 +25,7 @@ export function createParser(
     outputCst ? runtime.CstParser : runtime.EmbeddedActionsParser
   ) as typeof runtime.EmbeddedActionsParser;
 
+  const tokens = Object.values(vocabulary);
   class JsonParser extends Parser {
     readonly rootRuleName = "json";
     declare json: () => Chevrotain.CstNode | undefined;
@@ -36,7 +37,7 @@ export function createParser(
     declare c1: Chevrotain.IOrAlt<void>[] | undefined;
 
     constructor() {
-      super(Object.values(vocabulary), { maxLookahead: 2, recoveryEnabled });
+      super(tokens, { maxLookahead: 2, recoveryEnabled });
       const $ = this;
       $.RULE(this.rootRuleName, () => {
         $.OR([
@@ -102,5 +103,5 @@ export function createParser(
       return this.LA(1).tokenType === runtime.EOF;
     }
   }
-  return new JsonParser();
+  return JsonParser;
 }

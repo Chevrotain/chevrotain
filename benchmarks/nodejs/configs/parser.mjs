@@ -2,7 +2,8 @@ import { common } from "./common.mjs";
 
 export default {
   ...common,
-  baseline: "latest",
-  candidate: "local",
-  scenario: "parse",
+  scenario: "parser",
+  warmupMs: 300,
+  batchMs: 80,
+  batches: 9,
 };

@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { grammars } from "@chevrotain/benchmark-grammars";
 import { resolveInput } from "./input.ts";
+import { scenarios } from "./scenarios/index.ts";
 import type { RunOptions, Pair, Target } from "./types.ts";
 
 function order(round: number): Pair["order"] {
@@ -12,6 +13,7 @@ export async function run(
   options: RunOptions,
   targets: Record<"baseline" | "candidate", Target>,
 ) {
+  const scenario = scenarios[options.scenario];
   const inputPath = await resolveInput(grammars[options.grammar].input);
 
   function worker(target: Target, round: number, expected?: string) {
@@ -38,22 +40,17 @@ export async function run(
     );
   const pairs: Pair[] = [];
   for (let round = 1; round <= options.rounds; round++) {
-    const pair: Pair = { order: order(round), baseline: [], candidate: [] };
+    const pair: Pair = {
+      order: order(round),
+      baseline: [],
+      candidate: [],
+    };
     for (const side of pair.order) {
       process.stderr.write(
-        `[benchmark] ${options.grammar.toUpperCase()} | Round ${round}/${options.rounds} | ${side} (${targets[side].id}) | Batches: `,
+        `[benchmark] ${options.grammar.toUpperCase()} | Round ${round}/${options.rounds} | ${side} (${targets[side].id})${scenario.progressSuffix}`,
       );
       pair[side] = worker(targets[side], round, expected);
-      if (
-        pair[side].length !== options.batches ||
-        !pair[side].every(
-          ({ documents, elapsedMs }) =>
-            Number.isInteger(documents) &&
-            documents > 0 &&
-            Number.isFinite(elapsedMs) &&
-            elapsedMs >= options.batchMs,
-        )
-      ) {
+      if (!scenario.validMeasurements(pair[side], options)) {
         throw Error(
           `Invalid ${options.grammar} measurements for ${side} in round ${round}`,
         );

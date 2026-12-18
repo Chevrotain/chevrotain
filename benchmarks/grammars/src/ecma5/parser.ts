@@ -2,7 +2,7 @@ import type * as Chevrotain from "@chevrotain/types";
 import type { createVocabulary } from "./tokens.ts";
 
 // Adapted from benchmark_web/parsers/ecma5/ecma5_parser.js (ECMA-262, edition 5.1).
-export function createParser(
+export function defineParser(
   runtime: typeof Chevrotain,
   t: ReturnType<typeof createVocabulary>,
   outputCst: boolean,
@@ -775,5 +775,5 @@ export function createParser(
       return this.LA(1).tokenType === runtime.EOF;
     }
   }
-  return new Ecma5Parser();
+  return Ecma5Parser;
 }

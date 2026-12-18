@@ -2,7 +2,7 @@ import { CommanderError } from "commander";
 import { grammarNames, parseOptions, usage } from "./arguments.ts";
 import { resolveTargets } from "./targets/resolve.ts";
 import { run } from "./runner.ts";
-import { report } from "./report.ts";
+import { report } from "./reports/index.ts";
 
 const start = performance.now();
 try {

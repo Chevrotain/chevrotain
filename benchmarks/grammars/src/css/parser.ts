@@ -2,7 +2,7 @@ import type * as Chevrotain from "@chevrotain/types";
 import type { createVocabulary } from "./lexer.ts";
 
 // Adapted from the CSS 2.1 grammar in benchmark_web/parsers/css.
-export function createParser(
+export function defineParser(
   runtime: typeof Chevrotain,
   vocabulary: ReturnType<typeof createVocabulary>,
   outputCst: boolean,
@@ -51,6 +51,7 @@ export function createParser(
     outputCst ? runtime.CstParser : runtime.EmbeddedActionsParser
   ) as typeof runtime.EmbeddedActionsParser;
 
+  const tokens = Object.values(vocabulary);
   class CssParser extends Parser {
     readonly rootRuleName = "stylesheet";
     declare stylesheet: () => Chevrotain.CstNode | undefined;
@@ -85,7 +86,7 @@ export function createParser(
     declare hexcolor: () => void;
 
     constructor() {
-      super(Object.values(vocabulary), { recoveryEnabled });
+      super(tokens, { recoveryEnabled });
       const $ = this;
       $.RULE(this.rootRuleName, () => {
         $.OPTION(() => $.SUBRULE($.charsetHeader));
@@ -292,5 +293,5 @@ export function createParser(
       return this.LA(1).tokenType === runtime.EOF;
     }
   }
-  return new CssParser();
+  return CssParser;
 }
