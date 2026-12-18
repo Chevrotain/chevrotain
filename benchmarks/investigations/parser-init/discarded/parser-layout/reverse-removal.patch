@@ -1,0 +1,52 @@
+diff --git a/packages/chevrotain/src/parse/parser/traits/gast_recorder.ts b/packages/chevrotain/src/parse/parser/traits/gast_recorder.ts
+index c0080309..85810978 100644
+--- a/packages/chevrotain/src/parse/parser/traits/gast_recorder.ts
++++ b/packages/chevrotain/src/parse/parser/traits/gast_recorder.ts
+@@ -162,28 +162,28 @@ export class GastRecorder {
+     this.TRACE_INIT("Deleting Recording methods", () => {
+       const that: any = this;
+ 
+-      for (let i = 0; i < 10; i++) {
++      // Remove the temporary methods in the reverse of their installation order.
++      delete that.LA;
++      delete that.BACKTRACK;
++      delete that.ACTION;
++      delete that[`atLeastOne`];
++      delete that[`many`];
++      delete that[`or`];
++      delete that[`option`];
++      delete that[`subrule`];
++      delete that[`consume`];
++
++      for (let i = 9; i >= 0; i--) {
+         const idx = i > 0 ? i : "";
+-        delete that[`CONSUME${idx}`];
+-        delete that[`SUBRULE${idx}`];
+-        delete that[`OPTION${idx}`];
+-        delete that[`OR${idx}`];
+-        delete that[`MANY${idx}`];
+-        delete that[`MANY_SEP${idx}`];
+-        delete that[`AT_LEAST_ONE${idx}`];
+         delete that[`AT_LEAST_ONE_SEP${idx}`];
++        delete that[`AT_LEAST_ONE${idx}`];
++        delete that[`MANY_SEP${idx}`];
++        delete that[`MANY${idx}`];
++        delete that[`OR${idx}`];
++        delete that[`OPTION${idx}`];
++        delete that[`SUBRULE${idx}`];
++        delete that[`CONSUME${idx}`];
+       }
+-
+-      delete that[`consume`];
+-      delete that[`subrule`];
+-      delete that[`option`];
+-      delete that[`or`];
+-      delete that[`many`];
+-      delete that[`atLeastOne`];
+-
+-      delete that.ACTION;
+-      delete that.BACKTRACK;
+-      delete that.LA;
+     });
+   }
+ 

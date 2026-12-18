@@ -1,0 +1,39 @@
+diff --git a/benchmarks/nodejs-parser/src/worker.ts b/benchmarks/nodejs-parser/src/worker.ts
+index cf9e49d..8be74f8 100644
+--- a/benchmarks/nodejs-parser/src/worker.ts
++++ b/benchmarks/nodejs-parser/src/worker.ts
+@@ -29,8 +29,21 @@ async function runWorker(request: WorkerRequest) {
+ }
+ 
+ async function prepareWorkload({ target, options, inputPath }: WorkerRequest) {
+-  const runtime = await import(pathToFileURL(target.bundle).href);
++  const library = await import(pathToFileURL(target.bundle).href);
++  const nodeLocationTracking = process.env.LOCATION;
++  assert(
++    nodeLocationTracking === "full" || nodeLocationTracking === "onlyOffset",
++  );
++  const runtime = {
++    ...library,
++    CstParser: class extends library.CstParser {
++      constructor(tokens: unknown, config: object) {
++        super(tokens, { ...config, nodeLocationTracking });
++      }
++    },
++  };
+   const cst = options.scenario === "cst";
++  assert(cst);
+   const { parser, lexer } = grammars[options.grammar].createGrammar(
+     runtime,
+     cst,
+@@ -43,8 +56,9 @@ async function prepareWorkload({ target, options, inputPath }: WorkerRequest) {
+   const tree = parser.parse();
+   assert.deepEqual(parser.errors, []);
+   assert(parser.atEnd());
+-  if (cst) assert.equal(tree?.name, parser.rootRuleName);
+-  else assert.equal(tree, undefined);
++  assert.equal(tree?.name, parser.rootRuleName);
++  assert(tree?.location);
++  assert.equal("endLine" in tree.location, nodeLocationTracking === "full");
+   return { parser, tokens, tree };
+ }
+ 

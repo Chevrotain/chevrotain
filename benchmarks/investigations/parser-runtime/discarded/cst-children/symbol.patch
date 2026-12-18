@@ -1,0 +1,241 @@
+diff --git a/packages/chevrotain/src/parse/cst/cst.ts b/packages/chevrotain/src/parse/cst/cst.ts
+index 9532bbd9..cfaa160e 100644
+--- a/packages/chevrotain/src/parse/cst/cst.ts
++++ b/packages/chevrotain/src/parse/cst/cst.ts
+@@ -67,10 +67,11 @@ export function addTerminalToCst(
+   token: IToken,
+   tokenTypeName: string,
+ ): void {
+-  if (node.children[tokenTypeName] === undefined) {
++  const children = node.children[tokenTypeName];
++  if (children === undefined) {
+     node.children[tokenTypeName] = [token];
+   } else {
+-    node.children[tokenTypeName].push(token);
++    children.push(token);
+   }
+ }
+
+@@ -79,9 +80,10 @@ export function addNoneTerminalToCst(
+   ruleName: string,
+   ruleResult: any,
+ ): void {
+-  if (node.children[ruleName] === undefined) {
++  const children = node.children[ruleName];
++  if (children === undefined) {
+     node.children[ruleName] = [ruleResult];
+   } else {
+-    node.children[ruleName].push(ruleResult);
++    children.push(ruleResult);
+   }
+ }
+diff --git a/packages/chevrotain/src/parse/parser/parser.ts b/packages/chevrotain/src/parse/parser/parser.ts
+index 0af4ae2b..03ae2a23 100644
+--- a/packages/chevrotain/src/parse/parser/parser.ts
++++ b/packages/chevrotain/src/parse/parser/parser.ts
+@@ -10,7 +10,6 @@ import {
+   validateGrammar,
+ } from "../grammar/gast/gast_resolver_public.js";
+ import {
+-  CstNode,
+   IParserConfig,
+   IRecognitionException,
+   IRuleConfig,
+@@ -99,7 +98,6 @@ export interface IParserState {
+   errors: IRecognitionException[];
+   lexerState: any;
+   RULE_STACK: number[];
+-  CST_STACK: CstNode[];
+ }
+
+ export type Predicate = () => boolean;
+diff --git a/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts b/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts
+index 7565390e..b34db4ba 100644
+--- a/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts
++++ b/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts
+@@ -38,6 +38,7 @@ import {
+   TokenMatcher,
+ } from "../parser.js";
+ import { IN_RULE_RECOVERY_EXCEPTION } from "./recoverable.js";
++import { CST_NODE } from "./tree_builder.js";
+ import { EOF } from "../../../scan/tokens_public.js";
+ import { MixedInParser } from "./parser_traits.js";
+ import {
+@@ -215,18 +216,18 @@ export class RecognizerEngine {
+         this: MixedInParser,
+         ...args: ARGS
+       ): R {
++        const parent = this[CST_NODE];
+         try {
+           this.ruleInvocationStateUpdate(shortName, this.subruleIdx);
+-          this.cstInvocationStateUpdate(ruleName);
++          const cst = this.cstInvocationStateUpdate(ruleName);
+           impl.apply(this, args);
+-          const cst = this.CST_STACK[this.CST_STACK.length - 1];
+           this.cstPostRule(cst);
+           return cst as unknown as R;
+         } catch (e) {
+           return this.invokeRuleCatch(e, resyncEnabled, recoveryValueFunc) as R;
+         } finally {
+           this.ruleFinallyStateUpdate();
+-          this.cstFinallyStateUpdate();
++          this[CST_NODE] = parent;
+         }
+       };
+     } else {
+@@ -287,8 +288,7 @@ export class RecognizerEngine {
+         if (this.isInCurrentRuleReSyncSet(reSyncTokType)) {
+           recogError.resyncedTokens = this.reSyncTo(reSyncTokType);
+           if (this.outputCst) {
+-            const partialCstResult: any =
+-              this.CST_STACK[this.CST_STACK.length - 1];
++            const partialCstResult: any = this[CST_NODE];
+             partialCstResult.recoveredNode = true;
+             return partialCstResult;
+           } else {
+@@ -296,8 +296,7 @@ export class RecognizerEngine {
+           }
+         } else {
+           if (this.outputCst) {
+-            const partialCstResult: any =
+-              this.CST_STACK[this.CST_STACK.length - 1];
++            const partialCstResult: any = this[CST_NODE];
+             partialCstResult.recoveredNode = true;
+             recogError.partialCstResult = partialCstResult;
+           }
+@@ -760,7 +759,6 @@ export class RecognizerEngine {
+       errors: savedErrors,
+       lexerState: this.exportLexerState(),
+       RULE_STACK: savedRuleStack,
+-      CST_STACK: this.CST_STACK,
+     };
+   }
+
+@@ -816,7 +814,7 @@ export class RecognizerEngine {
+     // Stale number values in unused slots are harmless.
+     this.RULE_STACK_IDX = -1;
+     // TODO: extract a specific reset for TreeBuilder trait
+-    this.CST_STACK = [];
++    this[CST_NODE] = undefined;
+   }
+
+   /**
+diff --git a/packages/chevrotain/src/parse/parser/traits/tree_builder.ts b/packages/chevrotain/src/parse/parser/traits/tree_builder.ts
+index dce962e4..53df6e3f 100644
+--- a/packages/chevrotain/src/parse/parser/traits/tree_builder.ts
++++ b/packages/chevrotain/src/parse/parser/traits/tree_builder.ts
+@@ -19,12 +19,15 @@ import {
+ import { MixedInParser } from "./parser_traits.js";
+ import { DEFAULT_PARSER_CONFIG } from "../parser.js";
+
++// A rule can have any string name on the parser instance.
++export const CST_NODE = Symbol("CST_NODE");
++
+ /**
+  * This trait is responsible for the CST building logic.
+  */
+ export class TreeBuilder {
+   outputCst: boolean;
+-  CST_STACK: CstNode[];
++  [CST_NODE]: CstNode | undefined;
+   baseCstVisitorConstructor: Function;
+   baseCstVisitorWithDefaultsConstructor: Function;
+
+@@ -43,7 +46,7 @@ export class TreeBuilder {
+   nodeLocationTracking: nodeLocationTrackingOptions;
+
+   initTreeBuilder(this: MixedInParser, config: IParserConfig) {
+-    this.CST_STACK = [];
++    this[CST_NODE] = undefined;
+
+     // outputCst is no longer exposed/defined in the pubic API
+     this.outputCst = (config as any).outputCst;
+@@ -148,18 +151,15 @@ export class TreeBuilder {
+     };
+   }
+
+-  cstInvocationStateUpdate(this: MixedInParser, fullRuleName: string): void {
++  cstInvocationStateUpdate(this: MixedInParser, fullRuleName: string): CstNode {
+     const cstNode: CstNode = {
+       name: fullRuleName,
+       children: Object.create(null),
+     };
+
+     this.setInitialNodeLocation(cstNode);
+-    this.CST_STACK.push(cstNode);
+-  }
+-
+-  cstFinallyStateUpdate(this: MixedInParser): void {
+-    this.CST_STACK.pop();
++    this[CST_NODE] = cstNode;
++    return cstNode;
+   }
+
+   cstPostRuleFull(this: MixedInParser, ruleCstNode: CstNode): void {
+@@ -213,7 +213,7 @@ export class TreeBuilder {
+     key: string,
+     consumedToken: IToken,
+   ): void {
+-    const rootCst = this.CST_STACK[this.CST_STACK.length - 1];
++    const rootCst = this[CST_NODE]!;
+     addTerminalToCst(rootCst, consumedToken, key);
+     // This is only used when **both** error recovery and CST Output are enabled.
+     this.setNodeLocationFromToken(rootCst.location!, <any>consumedToken);
+@@ -224,16 +224,14 @@ export class TreeBuilder {
+     ruleCstResult: CstNode,
+     ruleName: string,
+   ): void {
+-    const preCstNode = this.CST_STACK[this.CST_STACK.length - 1];
++    const preCstNode = this[CST_NODE]!;
+     addNoneTerminalToCst(preCstNode, ruleName, ruleCstResult);
+     // This is only used when **both** error recovery and CST Output are enabled.
+     this.setNodeLocationFromNode(preCstNode.location!, ruleCstResult.location!);
+   }
+
+   get currCSTNode(): CstNode {
+-    // casting to unknown because: `TS2784: get and set accessors cannot declare this parameters.`
+-    const mixedIn = this as unknown as MixedInParser;
+-    return mixedIn.CST_STACK[mixedIn.CST_STACK.length - 1];
++    return this[CST_NODE]!;
+   }
+
+   getBaseCstVisitorConstructor<IN = any, OUT = any>(
+diff --git a/packages/chevrotain/test/parse/cst_spec.ts b/packages/chevrotain/test/parse/cst_spec.ts
+index 5faaaf79..40b7081e 100644
+--- a/packages/chevrotain/test/parse/cst_spec.ts
++++ b/packages/chevrotain/test/parse/cst_spec.ts
+@@ -725,6 +725,24 @@ function defineTestSuite(recoveryMode: boolean) {
+       expect(cst.location).to.be.undefined;
+     });
+
++    it("keeps a rule named CST_NODE callable after reset", () => {
++      class RuleNameParser extends CstParser {
++        CST_NODE = this.RULE("CST_NODE", () => {
++          this.CONSUME(A);
++        });
++        constructor() {
++          super(ALL_TOKENS, { recoveryEnabled: recoveryMode });
++          this.performSelfAnalysis();
++        }
++      }
++      const parser = new RuleNameParser();
++      for (let i = 0; i < 2; i++) {
++        parser.input = [createRegularToken(A)];
++        expect(parser.CST_NODE().name).to.equal("CST_NODE");
++        expect(parser.errors).to.be.empty;
++      }
++    });
++
+     it("Can access the current CSTNode via currCSTNode", () => {
+       let capturedNodeInner: CstNode | undefined;
+       let capturedNodeOuter: CstNode | undefined;
+@@ -741,6 +759,9 @@ function defineTestSuite(recoveryMode: boolean) {
+           capturedNodeOuter = this.currCSTNode;
+           this.CONSUME(A);
+           this.SUBRULE(this.innerRule);
++          this.ACTION(() => {
++            expect(this.currCSTNode).to.equal(capturedNodeOuter);
++          });
+         });
+
+         public innerRule = this.RULE("innerRule", () => {

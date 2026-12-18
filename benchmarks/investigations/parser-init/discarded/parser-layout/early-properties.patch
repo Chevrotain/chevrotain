@@ -1,0 +1,13 @@
+diff --git a/packages/chevrotain/src/parse/parser/parser.ts b/packages/chevrotain/src/parse/parser/parser.ts
+index 0af4ae2b..0300cb4d 100644
+--- a/packages/chevrotain/src/parse/parser/parser.ts
++++ b/packages/chevrotain/src/parse/parser/parser.ts
+@@ -264,6 +264,8 @@ export class Parser {
+     this.skipValidations = Object.hasOwn(config, "skipValidations")
+       ? (config.skipValidations as boolean) // casting assumes the end user passing the correct type
+       : DEFAULT_PARSER_CONFIG.skipValidations;
++    // Keep the initial fields in the instance as the grammar adds rule names.
++    toFastProperties(this);
+   }
+ }
+ 

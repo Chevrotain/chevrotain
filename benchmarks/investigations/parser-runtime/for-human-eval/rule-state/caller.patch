@@ -1,0 +1,52 @@
+diff --git a/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts b/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts
+index 7565390e..8d87d1ef 100644
+--- a/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts
++++ b/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts
+@@ -215,6 +215,7 @@ export class RecognizerEngine {
+         this: MixedInParser,
+         ...args: ARGS
+       ): R {
++        const caller = this.currRuleShortName;
+         try {
+           this.ruleInvocationStateUpdate(shortName, this.subruleIdx);
+           this.cstInvocationStateUpdate(ruleName);
+@@ -225,7 +226,7 @@ export class RecognizerEngine {
+         } catch (e) {
+           return this.invokeRuleCatch(e, resyncEnabled, recoveryValueFunc) as R;
+         } finally {
+-          this.ruleFinallyStateUpdate();
++          this.ruleFinallyStateUpdate(caller);
+           this.cstFinallyStateUpdate();
+         }
+       };
+@@ -234,13 +235,14 @@ export class RecognizerEngine {
+         this: MixedInParser,
+         ...args: ARGS
+       ): R {
++        const caller = this.currRuleShortName;
+         try {
+           this.ruleInvocationStateUpdate(shortName, this.subruleIdx);
+           return impl.apply(this, args);
+         } catch (e) {
+           return this.invokeRuleCatch(e, resyncEnabled, recoveryValueFunc) as R;
+         } finally {
+-          this.ruleFinallyStateUpdate();
++          this.ruleFinallyStateUpdate(caller);
+         }
+       };
+     }
+@@ -613,12 +615,12 @@ export class RecognizerEngine {
+     );
+   }
+
+-  ruleFinallyStateUpdate(this: MixedInParser): void {
++  ruleFinallyStateUpdate(this: MixedInParser, caller: number): void {
+     this.RULE_STACK_IDX--;
+
+     // Keep the root rule index for redundant-input errors after parsing.
+     if (this.RULE_STACK_IDX >= 0) {
+-      this.currRuleShortName = this.RULE_STACK[this.RULE_STACK_IDX];
++      this.currRuleShortName = caller;
+     }
+   }
+

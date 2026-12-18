@@ -1,0 +1,88 @@
+diff --git a/benchmarks/nodejs-parser/src/measurement.ts b/benchmarks/nodejs-parser/src/measurement.ts
+index c5e9c48..f20edd1 100644
+--- a/benchmarks/nodejs-parser/src/measurement.ts
++++ b/benchmarks/nodejs-parser/src/measurement.ts
+@@ -10,6 +10,7 @@ export function measure(
+   tokens: Parser["input"],
+   options: RunOptions,
+ ) {
++  const expectedErrors = parser.errors.length;
+   function batch(duration: number): Batch {
+     let documents = 0;
+     const start = performance.now();
+@@ -17,7 +18,8 @@ export function measure(
+     do {
+       parser.input = tokens;
+       parser.parse();
+-      if (parser.errors.length) throw Error(parser.errors[0].message);
++      if (parser.errors.length !== expectedErrors)
++        throw Error("Unexpected error count");
+       documents++;
+       elapsedMs = performance.now() - start;
+     } while (elapsedMs < duration);
+diff --git a/benchmarks/nodejs-parser/src/worker.ts b/benchmarks/nodejs-parser/src/worker.ts
+index cf9e49d..6d2f0b3 100644
+--- a/benchmarks/nodejs-parser/src/worker.ts
++++ b/benchmarks/nodejs-parser/src/worker.ts
+@@ -20,7 +20,18 @@ console.log(JSON.stringify(result));
+ async function runWorker(request: WorkerRequest) {
+   const { options, expected } = request;
+   const { parser, tokens, tree } = await prepareWorkload(request);
+-  const fingerprint = outputFingerprint({ tokens, tree });
++  const fingerprint = outputFingerprint({
++    tokens,
++    tree,
++    errors: parser.errors.map((e) => [
++      e.name,
++      e.message,
++      e.context,
++      e.token,
++      "previousToken" in e ? e.previousToken : undefined,
++      e.resyncedTokens,
++    ]),
++  });
+ 
+   if (expected === undefined) return fingerprint;
+ 
+@@ -36,12 +47,24 @@ async function prepareWorkload({ target, options, inputPath }: WorkerRequest) {
+     cst,
+     options.recoveryEnabled,
+   );
+-  const { tokens, errors } = lexer.tokenize(readFileSync(inputPath, "utf8"));
++  const { tokens: source, errors } = lexer.tokenize(
++    readFileSync(inputPath, "utf8"),
++  );
+   assert.deepEqual(errors, []);
++  const input = process.env.DAMAGE;
++  assert(input === "prefix" || input === "colon");
++  let colons = 0;
++  const tokens =
++    input === "prefix"
++      ? source.slice(0, Math.floor(source.length / 2))
++      : source.filter((t) => t.image !== ":" || ++colons % 13 !== 0);
+ 
+   parser.input = tokens;
+   const tree = parser.parse();
+-  assert.deepEqual(parser.errors, []);
++  assert.equal(
++    parser.errors.length,
++    input === "prefix" ? 1 : { json: 47, css: 25, ecma5: 22 }[options.grammar],
++  );
+   assert(parser.atEnd());
+   if (cst) assert.equal(tree?.name, parser.rootRuleName);
+   else assert.equal(tree, undefined);
+@@ -52,7 +75,13 @@ async function prepareWorkload({ target, options, inputPath }: WorkerRequest) {
+ function outputFingerprint(output: unknown) {
+   const normalized = JSON.stringify(output, (_, value) =>
+     value?.tokenType
+-      ? [value.tokenType.name, value.image, value.startOffset, value.endOffset]
++      ? [
++          value.tokenType.name,
++          value.image,
++          value.startOffset,
++          value.endOffset,
++          value.isInsertedInRecovery,
++        ]
+       : value,
+   );
+   return hash("sha256", normalized);

@@ -1,0 +1,18 @@
+diff --git a/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts b/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts
+index 7565390e..96ac2915 100644
+--- a/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts
++++ b/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts
+@@ -463,6 +463,13 @@ export class RecognizerEngine {
+   ): void {
+     let lookaheadFunction =
+       this.manyCache[this.currRuleShortName][prodOccurrence];
++    if (typeof actionORMethodDef === "function" && !this.recoveryEnabled) {
++      let advanced = true;
++      while (lookaheadFunction.call(this) === true && advanced) {
++        advanced = this.doSingleRepetition(actionORMethodDef);
++      }
++      return;
++    }
+     let action;
+     if (typeof actionORMethodDef !== "function") {
+       action = actionORMethodDef.DEF;

@@ -1,0 +1,28 @@
+diff --git a/packages/chevrotain/src/parse/grammar/lookahead.ts b/packages/chevrotain/src/parse/grammar/lookahead.ts
+index e8ba8f44..c003ba2e 100644
+--- a/packages/chevrotain/src/parse/grammar/lookahead.ts
++++ b/packages/chevrotain/src/parse/grammar/lookahead.ts
+@@ -305,6 +305,23 @@ export function buildSingleAlternativeLookaheadFunction(
+       return function (this: BaseParser): boolean {
+         return this.LA_FAST(1).tokenTypeIdx === expectedTokenUniqueKey;
+       };
++    } else if (
++      (singleTokensTypes.length === 2 || singleTokensTypes.length === 3) &&
++      singleTokensTypes.every((type) => type.categoryMatches!.length === 0)
++    ) {
++      const first = singleTokensTypes[0].tokenTypeIdx;
++      const second = singleTokensTypes[1].tokenTypeIdx;
++      if (singleTokensTypes.length === 2) {
++        return function (this: BaseParser): boolean {
++          const id = this.LA_FAST(1).tokenTypeIdx;
++          return id === first || id === second;
++        };
++      }
++      const third = singleTokensTypes[2].tokenTypeIdx;
++      return function (this: BaseParser): boolean {
++        const id = this.LA_FAST(1).tokenTypeIdx;
++        return id === first || id === second || id === third;
++      };
+     } else {
+       const choiceToAlt = singleTokensTypes.reduce(
+         (result, currTokType, idx) => {

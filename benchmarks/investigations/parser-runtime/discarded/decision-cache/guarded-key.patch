@@ -1,0 +1,219 @@
+diff --git a/packages/chevrotain/src/parse/parser/traits/looksahead.ts b/packages/chevrotain/src/parse/parser/traits/looksahead.ts
+index d3a03872..a634062c 100644
+--- a/packages/chevrotain/src/parse/parser/traits/looksahead.ts
++++ b/packages/chevrotain/src/parse/parser/traits/looksahead.ts
+@@ -18,18 +18,25 @@ import {
+ } from "@chevrotain/gast";
+ import { LLkLookaheadStrategy } from "../../grammar/llk_lookahead.js";
+ 
++export function decisionKey(occurrence: number, rule: number, width: number) {
++  // The recorder also accepts fractional indexes, which can overlap another rule.
++  return Number.isInteger(occurrence)
++    ? occurrence * width + rule
++    : `${occurrence}:${rule}`;
++}
++
+ /**
+  * Trait responsible for the lookahead related utilities and optimizations.
+  */
+ export class LooksAhead {
+   maxLookahead: number;
+-  // Each DSL method indexes its own table by rule, then by occurrence.
+-  orCache: Function[][];
+-  optionCache: Function[][];
+-  manyCache: Function[][];
+-  atLeastOneCache: Function[][];
+-  manySepCache: Function[][];
+-  atLeastOneSepCache: Function[][];
++  // Each occurrence occupies one range of rule IDs in the method's table.
++  orCache: Record<string, Function>;
++  optionCache: Record<string, Function>;
++  manyCache: Record<string, Function>;
++  atLeastOneCache: Record<string, Function>;
++  manySepCache: Record<string, Function>;
++  atLeastOneSepCache: Record<string, Function>;
+   dynamicTokensEnabled: boolean;
+   lookaheadStrategy: ILookaheadStrategy;
+ 
+@@ -46,12 +53,12 @@ export class LooksAhead {
+       ? (config.lookaheadStrategy as ILookaheadStrategy) // assumes end user provides the correct config value/type
+       : new LLkLookaheadStrategy({ maxLookahead: this.maxLookahead });
+ 
+-    this.orCache = [];
+-    this.optionCache = [];
+-    this.manyCache = [];
+-    this.atLeastOneCache = [];
+-    this.manySepCache = [];
+-    this.atLeastOneSepCache = [];
++    this.orCache = {};
++    this.optionCache = {};
++    this.manyCache = {};
++    this.atLeastOneCache = {};
++    this.manySepCache = {};
++    this.atLeastOneSepCache = {};
+   }
+ 
+   preComputeLookaheadFunctions(this: MixedInParser, rules: Rule[]): void {
+@@ -78,8 +85,9 @@ export class LooksAhead {
+             });
+ 
+             const ruleIdx = this.fullRuleNameToShort[currRule.name];
+-            this.orCache[ruleIdx] ??= [];
+-            this.orCache[ruleIdx][currProd.idx] = laFunc;
++            this.orCache[
++              decisionKey(currProd.idx, ruleIdx, this.ruleShortNameIdx)
++            ] = laFunc;
+           });
+         });
+ 
+@@ -145,7 +153,7 @@ export class LooksAhead {
+     this: MixedInParser,
+     rule: Rule,
+     prodOccurrence: number,
+-    methodCache: Function[][],
++    methodCache: Record<string, Function>,
+     prodType: OptionalProductionType,
+     prodMaxLookahead: number | undefined,
+     dslMethodName: string,
+@@ -161,8 +169,9 @@ export class LooksAhead {
+           prodType,
+         });
+         const ruleIdx = this.fullRuleNameToShort[rule.name];
+-        methodCache[ruleIdx] ??= [];
+-        methodCache[ruleIdx][prodOccurrence] = laFunc;
++        methodCache[
++          decisionKey(prodOccurrence, ruleIdx, this.ruleShortNameIdx)
++        ] = laFunc;
+       },
+     );
+   }
+diff --git a/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts b/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts
+index 7565390e..6af9adf6 100644
+--- a/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts
++++ b/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts
+@@ -38,6 +38,7 @@ import {
+   TokenMatcher,
+ } from "../parser.js";
+ import { IN_RULE_RECOVERY_EXCEPTION } from "./recoverable.js";
++import { decisionKey } from "./looksahead.js";
+ import { EOF } from "../../../scan/tokens_public.js";
+ import { MixedInParser } from "./parser_traits.js";
+ import {
+@@ -326,7 +327,10 @@ export class RecognizerEngine {
+     actionORMethodDef: GrammarAction<OUT> | DSLMethodOpts<OUT>,
+     occurrence: number,
+   ): OUT | undefined {
+-    let lookAheadFunc = this.optionCache[this.currRuleShortName][occurrence];
++    let lookAheadFunc =
++      this.optionCache[
++        decisionKey(occurrence, this.currRuleShortName, this.ruleShortNameIdx)
++      ];
+     let action: GrammarAction<OUT>;
+     if (typeof actionORMethodDef !== "function") {
+       action = actionORMethodDef.DEF;
+@@ -354,7 +358,13 @@ export class RecognizerEngine {
+     actionORMethodDef: GrammarAction<OUT> | DSLMethodOptsWithErr<OUT>,
+   ): void {
+     let lookAheadFunc =
+-      this.atLeastOneCache[this.currRuleShortName][prodOccurrence];
++      this.atLeastOneCache[
++        decisionKey(
++          prodOccurrence,
++          this.currRuleShortName,
++          this.ruleShortNameIdx,
++        )
++      ];
+     let action;
+     if (typeof actionORMethodDef !== "function") {
+       action = actionORMethodDef.DEF;
+@@ -410,7 +420,13 @@ export class RecognizerEngine {
+     const separator = options.SEP;
+ 
+     const firstIterationLookaheadFunc =
+-      this.atLeastOneSepCache[this.currRuleShortName][prodOccurrence];
++      this.atLeastOneSepCache[
++        decisionKey(
++          prodOccurrence,
++          this.currRuleShortName,
++          this.ruleShortNameIdx,
++        )
++      ];
+ 
+     // 1st iteration
+     if (firstIterationLookaheadFunc.call(this) === true) {
+@@ -462,7 +478,13 @@ export class RecognizerEngine {
+     actionORMethodDef: GrammarAction<OUT> | DSLMethodOpts<OUT>,
+   ): void {
+     let lookaheadFunction =
+-      this.manyCache[this.currRuleShortName][prodOccurrence];
++      this.manyCache[
++        decisionKey(
++          prodOccurrence,
++          this.currRuleShortName,
++          this.ruleShortNameIdx,
++        )
++      ];
+     let action;
+     if (typeof actionORMethodDef !== "function") {
+       action = actionORMethodDef.DEF;
+@@ -508,7 +530,13 @@ export class RecognizerEngine {
+     const action = options.DEF;
+     const separator = options.SEP;
+     const firstIterationLaFunc =
+-      this.manySepCache[this.currRuleShortName][prodOccurrence];
++      this.manySepCache[
++        decisionKey(
++          prodOccurrence,
++          this.currRuleShortName,
++          this.ruleShortNameIdx,
++        )
++      ];
+ 
+     // 1st iteration
+     if (firstIterationLaFunc.call(this) === true) {
+@@ -601,7 +629,10 @@ export class RecognizerEngine {
+   ): T {
+     const alts = Array.isArray(altsOrOpts) ? altsOrOpts : altsOrOpts.DEF;
+ 
+-    const laFunc = this.orCache[this.currRuleShortName][occurrence];
++    const laFunc =
++      this.orCache[
++        decisionKey(occurrence, this.currRuleShortName, this.ruleShortNameIdx)
++      ];
+     const altIdxToTake = laFunc.call(this, alts);
+     if (altIdxToTake !== undefined) {
+       const chosenAlternative: any = alts[altIdxToTake];
+diff --git a/packages/chevrotain/test/parse/recognizer_spec.ts b/packages/chevrotain/test/parse/recognizer_spec.ts
+index 811ce59d..4830ee93 100644
+--- a/packages/chevrotain/test/parse/recognizer_spec.ts
++++ b/packages/chevrotain/test/parse/recognizer_spec.ts
+@@ -92,6 +92,29 @@ function defineRecognizerSpecs(
+         expect(result).to.equal("12345");
+       });
+ 
++      it("keeps fractional occurrence indexes separate across rules", () => {
++        class IndexParser extends EmbeddedActionsParser {
++          first = this.RULE("first", () =>
++            this.option(0.5, () => this.CONSUME(PlusTok)),
++          );
++          second = this.RULE("second", () =>
++            this.OPTION(() => this.CONSUME(MinusTok)),
++          );
++
++          constructor() {
++            super(ALL_TOKENS);
++            this.performSelfAnalysis();
++          }
++        }
++        const parser = new IndexParser();
++        parser.input = [createTokenInstance(PlusTok)];
++        parser.first();
++        expect(parser.errors).to.be.empty;
++        parser.input = [createTokenInstance(MinusTok)];
++        parser.second();
++        expect(parser.errors).to.be.empty;
++      });
++
+       it("provides a production SUBRULE1-5 that can accept arguments from its caller", () => {
+         class SubRuleArgsParser extends EmbeddedActionsParser {
+           private numbers = "";

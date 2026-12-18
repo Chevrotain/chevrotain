@@ -1,0 +1,25 @@
+diff --git a/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts b/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts
+index 7565390e..6fa5e069 100644
+--- a/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts
++++ b/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts
+@@ -634,12 +634,14 @@ export class RecognizerEngine {
+       this.subruleIdx = idx;
+       // Use coreRule to bypass root-level hooks (onBeforeParse/onAfterParse)
+       ruleResult = ruleToCall.coreRule.apply(this, args);
+-      this.cstPostNonTerminal(
+-        ruleResult,
+-        options !== undefined && options.LABEL !== undefined
+-          ? options.LABEL
+-          : ruleToCall.ruleName,
+-      );
++      if (this.outputCst) {
++        this.cstPostNonTerminal(
++          ruleResult,
++          options !== undefined && options.LABEL !== undefined
++            ? options.LABEL
++            : ruleToCall.ruleName,
++        );
++      }
+       return ruleResult;
+     } catch (e) {
+       throw this.subruleInternalError(e, options, ruleToCall.ruleName);

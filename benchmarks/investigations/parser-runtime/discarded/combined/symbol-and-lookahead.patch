@@ -1,0 +1,484 @@
+diff --git a/packages/chevrotain/src/parse/cst/cst.ts b/packages/chevrotain/src/parse/cst/cst.ts
+index 9532bbd9..cfaa160e 100644
+--- a/packages/chevrotain/src/parse/cst/cst.ts
++++ b/packages/chevrotain/src/parse/cst/cst.ts
+@@ -67,10 +67,11 @@ export function addTerminalToCst(
+   token: IToken,
+   tokenTypeName: string,
+ ): void {
+-  if (node.children[tokenTypeName] === undefined) {
++  const children = node.children[tokenTypeName];
++  if (children === undefined) {
+     node.children[tokenTypeName] = [token];
+   } else {
+-    node.children[tokenTypeName].push(token);
++    children.push(token);
+   }
+ }
+
+@@ -79,9 +80,10 @@ export function addNoneTerminalToCst(
+   ruleName: string,
+   ruleResult: any,
+ ): void {
+-  if (node.children[ruleName] === undefined) {
++  const children = node.children[ruleName];
++  if (children === undefined) {
+     node.children[ruleName] = [ruleResult];
+   } else {
+-    node.children[ruleName].push(ruleResult);
++    children.push(ruleResult);
+   }
+ }
+diff --git a/packages/chevrotain/src/parse/grammar/lookahead.ts b/packages/chevrotain/src/parse/grammar/lookahead.ts
+index e8ba8f44..c5c274f1 100644
+--- a/packages/chevrotain/src/parse/grammar/lookahead.ts
++++ b/packages/chevrotain/src/parse/grammar/lookahead.ts
+@@ -155,6 +155,24 @@ export function buildLookaheadFuncForOptionalProd(
+
+ export type Alternative = TokenType[][];
+
++// Limit the number of entries that two broad token categories can generate.
++const MAX_LOOKAHEAD_ENTRIES = 512;
++
++function canIndexTokenPairs(alts: LookaheadSequence[]): boolean {
++  let entries = 0;
++  for (const alt of alts) {
++    for (const path of alt) {
++      if (path.length !== 1 && path.length !== 2) return false;
++      const first = path[0].categoryMatches!.length + 1;
++      const second =
++        path.length === 1 ? 1 : path[1].categoryMatches!.length + 1;
++      entries += first * second;
++      if (entries > MAX_LOOKAHEAD_ENTRIES) return false;
++    }
++  }
++  return true;
++}
++
+ export function buildAlternativesLookAheadFunc(
+   alts: LookaheadSequence[],
+   hasPredicates: boolean,
+@@ -245,6 +263,29 @@ export function buildAlternativesLookAheadFunc(
+       const nextToken = this.LA_FAST(1);
+       return choiceToAlt[nextToken.tokenTypeIdx];
+     };
++  } else if (!dynamicTokensEnabled && canIndexTokenPairs(alts)) {
++    const byFirst: Record<number, number> = Object.create(null);
++    const byPair: Record<number, Record<number, number>> = Object.create(null);
++    for (let i = 0; i < numOfAlts; i++) {
++      for (const [first, second] of alts[i]) {
++        for (const id of [first.tokenTypeIdx!, ...first.categoryMatches!]) {
++          // An earlier one-token match takes priority over all later paths.
++          if (byFirst[id] !== undefined) continue;
++          if (second === undefined) {
++            byFirst[id] = i;
++          } else {
++            const row = (byPair[id] ??= Object.create(null));
++            row[second.tokenTypeIdx!] ??= i;
++            for (const other of second.categoryMatches!) row[other] ??= i;
++          }
++        }
++      }
++    }
++    return function (this: BaseParser): number | undefined {
++      const first = this.LA_FAST(1).tokenTypeIdx;
++      const row = byPair[first];
++      return row?.[this.LA_FAST(2).tokenTypeIdx] ?? byFirst[first];
++    };
+   } else {
+     // optimized lookahead without needing to check the predicates at all.
+     // this causes code duplication which is intentional to improve performance.
+diff --git a/packages/chevrotain/src/parse/parser/parser.ts b/packages/chevrotain/src/parse/parser/parser.ts
+index 0af4ae2b..03ae2a23 100644
+--- a/packages/chevrotain/src/parse/parser/parser.ts
++++ b/packages/chevrotain/src/parse/parser/parser.ts
+@@ -10,7 +10,6 @@ import {
+   validateGrammar,
+ } from "../grammar/gast/gast_resolver_public.js";
+ import {
+-  CstNode,
+   IParserConfig,
+   IRecognitionException,
+   IRuleConfig,
+@@ -99,7 +98,6 @@ export interface IParserState {
+   errors: IRecognitionException[];
+   lexerState: any;
+   RULE_STACK: number[];
+-  CST_STACK: CstNode[];
+ }
+
+ export type Predicate = () => boolean;
+diff --git a/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts b/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts
+index 7565390e..2d371412 100644
+--- a/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts
++++ b/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts
+@@ -38,6 +38,7 @@ import {
+   TokenMatcher,
+ } from "../parser.js";
+ import { IN_RULE_RECOVERY_EXCEPTION } from "./recoverable.js";
++import { CST_NODE } from "./tree_builder.js";
+ import { EOF } from "../../../scan/tokens_public.js";
+ import { MixedInParser } from "./parser_traits.js";
+ import {
+@@ -215,18 +216,18 @@ export class RecognizerEngine {
+         this: MixedInParser,
+         ...args: ARGS
+       ): R {
++        const parent = this[CST_NODE];
+         try {
+           this.ruleInvocationStateUpdate(shortName, this.subruleIdx);
+-          this.cstInvocationStateUpdate(ruleName);
++          const cst = this.cstInvocationStateUpdate(ruleName);
+           impl.apply(this, args);
+-          const cst = this.CST_STACK[this.CST_STACK.length - 1];
+           this.cstPostRule(cst);
+           return cst as unknown as R;
+         } catch (e) {
+           return this.invokeRuleCatch(e, resyncEnabled, recoveryValueFunc) as R;
+         } finally {
+           this.ruleFinallyStateUpdate();
+-          this.cstFinallyStateUpdate();
++          this[CST_NODE] = parent;
+         }
+       };
+     } else {
+@@ -260,7 +261,12 @@ export class RecognizerEngine {
+
+     const wrappedGrammarRule: ParserMethodInternal<ARGS, R> = Object.assign(
+       rootRuleFunction as any,
+-      { ruleName, originalGrammarAction: impl, coreRule: coreRuleFunction },
++      {
++        ruleName,
++        shortName,
++        originalGrammarAction: impl,
++        coreRule: coreRuleFunction,
++      },
+     );
+
+     return wrappedGrammarRule;
+@@ -287,8 +293,7 @@ export class RecognizerEngine {
+         if (this.isInCurrentRuleReSyncSet(reSyncTokType)) {
+           recogError.resyncedTokens = this.reSyncTo(reSyncTokType);
+           if (this.outputCst) {
+-            const partialCstResult: any =
+-              this.CST_STACK[this.CST_STACK.length - 1];
++            const partialCstResult: any = this[CST_NODE];
+             partialCstResult.recoveredNode = true;
+             return partialCstResult;
+           } else {
+@@ -296,8 +301,7 @@ export class RecognizerEngine {
+           }
+         } else {
+           if (this.outputCst) {
+-            const partialCstResult: any =
+-              this.CST_STACK[this.CST_STACK.length - 1];
++            const partialCstResult: any = this[CST_NODE];
+             partialCstResult.recoveredNode = true;
+             recogError.partialCstResult = partialCstResult;
+           }
+@@ -326,18 +330,12 @@ export class RecognizerEngine {
+     actionORMethodDef: GrammarAction<OUT> | DSLMethodOpts<OUT>,
+     occurrence: number,
+   ): OUT | undefined {
+-    let lookAheadFunc = this.optionCache[this.currRuleShortName][occurrence];
++    const lookAheadFunc = this.optionCache[this.currRuleShortName][occurrence];
+     let action: GrammarAction<OUT>;
+     if (typeof actionORMethodDef !== "function") {
+       action = actionORMethodDef.DEF;
+       const predicate = actionORMethodDef.GATE;
+-      // predicate present
+-      if (predicate !== undefined) {
+-        const orgLookaheadFunction = lookAheadFunc;
+-        lookAheadFunc = () => {
+-          return predicate.call(this) && orgLookaheadFunction.call(this);
+-        };
+-      }
++      if (predicate !== undefined && !predicate.call(this)) return undefined;
+     } else {
+       action = actionORMethodDef;
+     }
+@@ -628,6 +626,21 @@ export class RecognizerEngine {
+     idx: number,
+     options?: SubruleMethodOpts<ARGS>,
+   ): R {
++    // Without recovery, only the root rule handles recognition errors.
++    if (
++      !this.outputCst &&
++      !this.recoveryEnabled &&
++      options === undefined &&
++      this.RULE_STACK_IDX >= 0
++    ) {
++      this.subruleIdx = idx;
++      this.ruleInvocationStateUpdate(ruleToCall.shortName, idx);
++      try {
++        return ruleToCall.originalGrammarAction.call(this);
++      } finally {
++        this.ruleFinallyStateUpdate();
++      }
++    }
+     let ruleResult;
+     try {
+       const args = options !== undefined ? options.ARGS : undefined;
+@@ -760,7 +773,6 @@ export class RecognizerEngine {
+       errors: savedErrors,
+       lexerState: this.exportLexerState(),
+       RULE_STACK: savedRuleStack,
+-      CST_STACK: this.CST_STACK,
+     };
+   }
+
+@@ -816,7 +828,7 @@ export class RecognizerEngine {
+     // Stale number values in unused slots are harmless.
+     this.RULE_STACK_IDX = -1;
+     // TODO: extract a specific reset for TreeBuilder trait
+-    this.CST_STACK = [];
++    this[CST_NODE] = undefined;
+   }
+
+   /**
+diff --git a/packages/chevrotain/src/parse/parser/traits/tree_builder.ts b/packages/chevrotain/src/parse/parser/traits/tree_builder.ts
+index dce962e4..53df6e3f 100644
+--- a/packages/chevrotain/src/parse/parser/traits/tree_builder.ts
++++ b/packages/chevrotain/src/parse/parser/traits/tree_builder.ts
+@@ -19,12 +19,15 @@ import {
+ import { MixedInParser } from "./parser_traits.js";
+ import { DEFAULT_PARSER_CONFIG } from "../parser.js";
+
++// A rule can have any string name on the parser instance.
++export const CST_NODE = Symbol("CST_NODE");
++
+ /**
+  * This trait is responsible for the CST building logic.
+  */
+ export class TreeBuilder {
+   outputCst: boolean;
+-  CST_STACK: CstNode[];
++  [CST_NODE]: CstNode | undefined;
+   baseCstVisitorConstructor: Function;
+   baseCstVisitorWithDefaultsConstructor: Function;
+
+@@ -43,7 +46,7 @@ export class TreeBuilder {
+   nodeLocationTracking: nodeLocationTrackingOptions;
+
+   initTreeBuilder(this: MixedInParser, config: IParserConfig) {
+-    this.CST_STACK = [];
++    this[CST_NODE] = undefined;
+
+     // outputCst is no longer exposed/defined in the pubic API
+     this.outputCst = (config as any).outputCst;
+@@ -148,18 +151,15 @@ export class TreeBuilder {
+     };
+   }
+
+-  cstInvocationStateUpdate(this: MixedInParser, fullRuleName: string): void {
++  cstInvocationStateUpdate(this: MixedInParser, fullRuleName: string): CstNode {
+     const cstNode: CstNode = {
+       name: fullRuleName,
+       children: Object.create(null),
+     };
+
+     this.setInitialNodeLocation(cstNode);
+-    this.CST_STACK.push(cstNode);
+-  }
+-
+-  cstFinallyStateUpdate(this: MixedInParser): void {
+-    this.CST_STACK.pop();
++    this[CST_NODE] = cstNode;
++    return cstNode;
+   }
+
+   cstPostRuleFull(this: MixedInParser, ruleCstNode: CstNode): void {
+@@ -213,7 +213,7 @@ export class TreeBuilder {
+     key: string,
+     consumedToken: IToken,
+   ): void {
+-    const rootCst = this.CST_STACK[this.CST_STACK.length - 1];
++    const rootCst = this[CST_NODE]!;
+     addTerminalToCst(rootCst, consumedToken, key);
+     // This is only used when **both** error recovery and CST Output are enabled.
+     this.setNodeLocationFromToken(rootCst.location!, <any>consumedToken);
+@@ -224,16 +224,14 @@ export class TreeBuilder {
+     ruleCstResult: CstNode,
+     ruleName: string,
+   ): void {
+-    const preCstNode = this.CST_STACK[this.CST_STACK.length - 1];
++    const preCstNode = this[CST_NODE]!;
+     addNoneTerminalToCst(preCstNode, ruleName, ruleCstResult);
+     // This is only used when **both** error recovery and CST Output are enabled.
+     this.setNodeLocationFromNode(preCstNode.location!, ruleCstResult.location!);
+   }
+
+   get currCSTNode(): CstNode {
+-    // casting to unknown because: `TS2784: get and set accessors cannot declare this parameters.`
+-    const mixedIn = this as unknown as MixedInParser;
+-    return mixedIn.CST_STACK[mixedIn.CST_STACK.length - 1];
++    return this[CST_NODE]!;
+   }
+
+   getBaseCstVisitorConstructor<IN = any, OUT = any>(
+diff --git a/packages/chevrotain/src/parse/parser/types.ts b/packages/chevrotain/src/parse/parser/types.ts
+index edf5fac7..a04c0235 100644
+--- a/packages/chevrotain/src/parse/parser/types.ts
++++ b/packages/chevrotain/src/parse/parser/types.ts
+@@ -10,6 +10,7 @@ export type ParserMethodInternal<ARGS extends unknown[], R> = ParserMethod<
+   R
+ > & {
+   ruleName: string;
++  shortName: number;
+   originalGrammarAction: Function;
+   /**
+    * The core rule function that bypasses root-level hooks (onBeforeParse/onAfterParse).
+diff --git a/packages/chevrotain/test/parse/cst_spec.ts b/packages/chevrotain/test/parse/cst_spec.ts
+index 5faaaf79..40b7081e 100644
+--- a/packages/chevrotain/test/parse/cst_spec.ts
++++ b/packages/chevrotain/test/parse/cst_spec.ts
+@@ -725,6 +725,24 @@ function defineTestSuite(recoveryMode: boolean) {
+       expect(cst.location).to.be.undefined;
+     });
+
++    it("keeps a rule named CST_NODE callable after reset", () => {
++      class RuleNameParser extends CstParser {
++        CST_NODE = this.RULE("CST_NODE", () => {
++          this.CONSUME(A);
++        });
++        constructor() {
++          super(ALL_TOKENS, { recoveryEnabled: recoveryMode });
++          this.performSelfAnalysis();
++        }
++      }
++      const parser = new RuleNameParser();
++      for (let i = 0; i < 2; i++) {
++        parser.input = [createRegularToken(A)];
++        expect(parser.CST_NODE().name).to.equal("CST_NODE");
++        expect(parser.errors).to.be.empty;
++      }
++    });
++
+     it("Can access the current CSTNode via currCSTNode", () => {
+       let capturedNodeInner: CstNode | undefined;
+       let capturedNodeOuter: CstNode | undefined;
+@@ -741,6 +759,9 @@ function defineTestSuite(recoveryMode: boolean) {
+           capturedNodeOuter = this.currCSTNode;
+           this.CONSUME(A);
+           this.SUBRULE(this.innerRule);
++          this.ACTION(() => {
++            expect(this.currCSTNode).to.equal(capturedNodeOuter);
++          });
+         });
+
+         public innerRule = this.RULE("innerRule", () => {
+diff --git a/packages/chevrotain/test/parse/grammar/lookahead_spec.ts b/packages/chevrotain/test/parse/grammar/lookahead_spec.ts
+index 8448f375..6da58599 100644
+--- a/packages/chevrotain/test/parse/grammar/lookahead_spec.ts
++++ b/packages/chevrotain/test/parse/grammar/lookahead_spec.ts
+@@ -914,6 +914,39 @@ context("lookahead specs", () => {
+         // ).to.equal(0)
+       });
+
++      it("preserves alternative order for pairs, categories and shorter paths", () => {
++        const laFunc = buildAlternativesLookAheadFunc(
++          [[[Alpha, Alpha]], [[ExtendsAlpha]], [[Alpha, Beta]], [[Alpha]]],
++          false,
++          tokenStructuredMatcher,
++          false,
++        );
++        const choose = (...input: TokenType[]) =>
++          laFunc.call(new MockParser(input));
++        expect(choose(ExtendsAlpha, ExtendsAlphaAlpha)).to.equal(0);
++        expect(choose(ExtendsAlpha, Beta)).to.equal(1);
++        expect(choose(Alpha, Beta)).to.equal(2);
++        expect(choose(Alpha)).to.equal(3);
++        expect(choose(Beta)).to.be.undefined;
++      });
++
++      it("matches two broad token categories without a table of all pairs", () => {
++        const category = createToken({ name: "Broad" });
++        const members = Array.from({ length: 24 }, (_, i) =>
++          createToken({ name: `Broad${i}`, categories: category }),
++        );
++        const choose = buildAlternativesLookAheadFunc(
++          [[[category, category]], [[category]]],
++          false,
++          tokenStructuredMatcher,
++          false,
++        );
++        expect(choose.call(new MockParser([members[0], members[23]]))).to.equal(
++          0,
++        );
++        expect(choose.call(new MockParser([members[23], Beta]))).to.equal(1);
++      });
++
+       it("complex alternatives with inheritance - negative", () => {
+         const alternatives = [
+           [[ExtendsAlpha, Beta]], // 0
+diff --git a/packages/chevrotain/test/parse/recognizer_spec.ts b/packages/chevrotain/test/parse/recognizer_spec.ts
+index 811ce59d..ffff8cd9 100644
+--- a/packages/chevrotain/test/parse/recognizer_spec.ts
++++ b/packages/chevrotain/test/parse/recognizer_spec.ts
+@@ -92,6 +92,30 @@ function defineRecognizerSpecs(
+         expect(result).to.equal("12345");
+       });
+
++      it("keeps the error context of a nested subrule and resets the stack", () => {
++        class NestedParser extends EmbeddedActionsParser {
++          top = this.RULE("top", () => this.SUBRULE2(this.middle));
++          middle = this.RULE("middle", () => this.SUBRULE3(this.leaf));
++          leaf = this.RULE("leaf", () => this.CONSUME(IntTok));
++          constructor() {
++            super(ALL_TOKENS);
++            this.performSelfAnalysis();
++          }
++        }
++        const parser = new NestedParser();
++        parser.input = [createTokenInstance(MinusTok)];
++        parser.top();
++        expect(parser.errors).to.have.length(1);
++        expect(parser.errors[0].context).to.deep.equal({
++          ruleStack: ["top", "middle", "leaf"],
++          ruleOccurrenceStack: [0, 2, 3],
++        });
++        const value = createTokenInstance(IntTok);
++        parser.input = [value];
++        expect(parser.top()).to.equal(value);
++        expect(parser.errors).to.be.empty;
++      });
++
+       it("provides a production SUBRULE1-5 that can accept arguments from its caller", () => {
+         class SubRuleArgsParser extends EmbeddedActionsParser {
+           private numbers = "";
+@@ -869,6 +893,35 @@ function defineRecognizerSpecs(
+         // see: https://en.wikipedia.org/wiki/Tony_Hoare#Apologies_and_retractions
+       });
+
++      it("skips lookahead after a false OPTION gate", () => {
++        class GateParser extends EmbeddedActionsParser {
++          calls: string[] = [];
++          top = this.RULE("top", () =>
++            this.OPTION({
++              GATE: () => {
++                this.calls.push("gate");
++                return false;
++              },
++              DEF: () => this.CONSUME(IntTok),
++            }),
++          );
++
++          protected LA_FAST(n: number) {
++            this.calls.push("lookahead");
++            return super.LA_FAST(n);
++          }
++
++          constructor() {
++            super(ALL_TOKENS);
++            this.performSelfAnalysis();
++          }
++        }
++        const parser = new GateParser();
++        parser.input = [];
++        expect(parser.top()).to.be.undefined;
++        expect(parser.calls).to.deep.equal(["gate"]);
++      });
++
+       it("invoking an OPTION will return the inner grammar action's value or undefined", () => {
+         class OptionsReturnValueParser extends EmbeddedActionsParser {
+           constructor(input: IToken[] = [createTokenInstance(IntTok, "666")]) {

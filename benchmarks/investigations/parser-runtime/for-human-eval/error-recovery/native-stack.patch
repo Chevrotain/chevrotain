@@ -1,0 +1,16 @@
+diff --git a/packages/chevrotain/src/parse/exceptions_public.ts b/packages/chevrotain/src/parse/exceptions_public.ts
+index f27b5802..dddad34d 100644
+--- a/packages/chevrotain/src/parse/exceptions_public.ts
++++ b/packages/chevrotain/src/parse/exceptions_public.ts
+@@ -39,11 +39,6 @@ abstract class RecognitionException
+ 
+     // fix prototype chain when typescript target is ES5
+     Object.setPrototypeOf(this, new.target.prototype);
+-
+-    /* istanbul ignore next - V8 workaround to remove constructor from stacktrace when typescript target is ES5 */
+-    if (Error.captureStackTrace) {
+-      Error.captureStackTrace(this, this.constructor);
+-    }
+   }
+ }
+ 

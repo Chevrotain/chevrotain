@@ -1,0 +1,72 @@
+diff --git a/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts b/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts
+index 7565390e..2e3b1383 100644
+--- a/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts
++++ b/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts
+@@ -70,9 +70,11 @@ export class RecognizerEngine {
+   ruleShortNameIdx: number;
+   tokenMatcher: TokenMatcher;
+   subruleIdx: number;
+-  // Cached value of the current rule's short name to avoid repeated RULE_STACK[length-1] lookups.
+-  // Updated on rule entry/exit and state reload.
+-  currRuleShortName: number;
++
++  get currRuleShortName(): number {
++    // Redundant-input errors still need the root rule after it returns.
++    return this.RULE_STACK[Math.max(0, this.RULE_STACK_IDX)];
++  }
+ 
+   initRecognizerEngine(
+     tokenVocabulary: TokenVocabulary,
+@@ -85,12 +87,11 @@ export class RecognizerEngine {
+     this.ruleShortNameIdx = 0;
+     this.tokenMatcher = tokenStructuredMatcherNoCategories;
+     this.subruleIdx = 0;
+-    this.currRuleShortName = -1;
+ 
+     this.definedRulesNames = [];
+     this.tokensMap = {};
+     this.isBackTrackingStack = [];
+-    this.RULE_STACK = [];
++    this.RULE_STACK = [-1];
+     this.RULE_STACK_IDX = -1;
+     this.RULE_OCCURRENCE_STACK = [];
+     this.gastProductionsCache = {};
+@@ -615,11 +616,6 @@ export class RecognizerEngine {
+ 
+   ruleFinallyStateUpdate(this: MixedInParser): void {
+     this.RULE_STACK_IDX--;
+-
+-    // Keep the root rule index for redundant-input errors after parsing.
+-    if (this.RULE_STACK_IDX >= 0) {
+-      this.currRuleShortName = this.RULE_STACK[this.RULE_STACK_IDX];
+-    }
+   }
+ 
+   subruleInternal<ARGS extends unknown[], R>(
+@@ -773,9 +769,6 @@ export class RecognizerEngine {
+       this.RULE_STACK[i] = saved[i];
+     }
+     this.RULE_STACK_IDX = saved.length - 1;
+-    if (this.RULE_STACK_IDX >= 0) {
+-      this.currRuleShortName = this.RULE_STACK[this.RULE_STACK_IDX];
+-    }
+   }
+ 
+   ruleInvocationStateUpdate(
+@@ -786,7 +779,6 @@ export class RecognizerEngine {
+     const depth = ++this.RULE_STACK_IDX;
+     this.RULE_OCCURRENCE_STACK[depth] = idxInCallingRule;
+     this.RULE_STACK[depth] = shortName;
+-    this.currRuleShortName = shortName;
+   }
+ 
+   isBackTracking(this: MixedInParser): boolean {
+@@ -809,7 +801,7 @@ export class RecognizerEngine {
+   public reset(this: MixedInParser): void {
+     this.resetLexerState();
+     this.subruleIdx = 0;
+-    this.currRuleShortName = -1;
++    this.RULE_STACK[0] = -1;
+     this.isBackTrackingStack = [];
+     this.errors = [];
+     // Reset the shared depth index but keep arrays allocated to avoid re-allocation.

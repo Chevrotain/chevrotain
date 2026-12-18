@@ -1,0 +1,62 @@
+diff --git a/packages/chevrotain/src/parse/grammar/lookahead.ts b/packages/chevrotain/src/parse/grammar/lookahead.ts
+index e8ba8f44..92797849 100644
+--- a/packages/chevrotain/src/parse/grammar/lookahead.ts
++++ b/packages/chevrotain/src/parse/grammar/lookahead.ts
+@@ -306,20 +306,18 @@ export function buildSingleAlternativeLookaheadFunction(
+         return this.LA_FAST(1).tokenTypeIdx === expectedTokenUniqueKey;
+       };
+     } else {
+-      const choiceToAlt = singleTokensTypes.reduce(
+-        (result, currTokType, idx) => {
+-          result[currTokType.tokenTypeIdx!] = true;
+-          currTokType.categoryMatches!.forEach((currExtendingType) => {
+-            result[currExtendingType] = true;
+-          });
+-          return result;
+-        },
+-        [] as boolean[],
+-      );
++      const words: number[] = [];
++      function include(id: number) {
++        words[Math.floor(id / 32)] |= 1 << (id & 31);
++      }
++      for (const type of singleTokensTypes) {
++        include(type.tokenTypeIdx!);
++        type.categoryMatches!.forEach(include);
++      }
+ 
+       return function (this: BaseParser): boolean {
+-        const nextToken = this.LA_FAST(1);
+-        return choiceToAlt[nextToken.tokenTypeIdx] === true;
++        const id = this.LA_FAST(1).tokenTypeIdx;
++        return (words[Math.floor(id / 32)] & (1 << (id & 31))) !== 0;
+       };
+     }
+   } else {
+diff --git a/packages/chevrotain/test/parse/grammar/lookahead_spec.ts b/packages/chevrotain/test/parse/grammar/lookahead_spec.ts
+index 8448f375..89423e67 100644
+--- a/packages/chevrotain/test/parse/grammar/lookahead_spec.ts
++++ b/packages/chevrotain/test/parse/grammar/lookahead_spec.ts
+@@ -962,6 +962,22 @@ context("lookahead specs", () => {
+         expect(laFunc.call(new MockParser([Charlie]))).to.be.true;
+       });
+ 
++      it("distinguishes token ids across word boundaries in optional lookahead", () => {
++        const tokens = Array.from({ length: 66 }, (_, i) =>
++          createToken({ name: `Bit${i}Tok` }),
++        );
++        const fn = buildSingleAlternativeLookaheadFunction(
++          [[tokens[0]], [tokens[31]], [tokens[65]]],
++          tokenStructuredMatcher,
++          false,
++        );
++        tokens.forEach((token, i) => {
++          expect(fn.call(new MockParser([token]))).to.equal(
++            [0, 31, 65].includes(i),
++          );
++        });
++      });
++
+       it("simple optional - negative", () => {
+         const alternative = [[Alpha], [Beta], [Charlie]];
+         const laFunc = buildSingleAlternativeLookaheadFunction(

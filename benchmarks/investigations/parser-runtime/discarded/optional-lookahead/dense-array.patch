@@ -1,0 +1,21 @@
+diff --git a/packages/chevrotain/src/parse/grammar/lookahead.ts b/packages/chevrotain/src/parse/grammar/lookahead.ts
+index e8ba8f44..6394c914 100644
+--- a/packages/chevrotain/src/parse/grammar/lookahead.ts
++++ b/packages/chevrotain/src/parse/grammar/lookahead.ts
+@@ -2,6 +2,7 @@ import { possiblePathsFrom } from "./interpreter.js";
+ import { RestWalker } from "./rest.js";
+ import { Predicate, TokenMatcher } from "../parser/parser.js";
+ import {
++  tokenShortNameIdx,
+   tokenStructuredMatcher,
+   tokenStructuredMatcherNoCategories,
+ } from "../../scan/tokens.js";
+@@ -314,7 +315,7 @@ export function buildSingleAlternativeLookaheadFunction(
+           });
+           return result;
+         },
+-        [] as boolean[],
++        new Array<boolean>(tokenShortNameIdx).fill(false),
+       );
+
+       return function (this: BaseParser): boolean {

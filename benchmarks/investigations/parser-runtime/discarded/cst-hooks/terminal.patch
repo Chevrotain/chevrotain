@@ -1,0 +1,25 @@
+diff --git a/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts b/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts
+index 7565390e..a2795c81 100644
+--- a/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts
++++ b/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts
+@@ -688,12 +688,14 @@ export class RecognizerEngine {
+       );
+     }
+
+-    this.cstPostTerminal(
+-      options !== undefined && options.LABEL !== undefined
+-        ? options.LABEL
+-        : tokType.name,
+-      consumedToken,
+-    );
++    if (this.outputCst) {
++      this.cstPostTerminal(
++        options !== undefined && options.LABEL !== undefined
++          ? options.LABEL
++          : tokType.name,
++        consumedToken,
++      );
++    }
+     return consumedToken;
+   }
+

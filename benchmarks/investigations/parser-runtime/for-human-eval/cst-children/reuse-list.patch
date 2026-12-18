@@ -1,0 +1,31 @@
+diff --git a/packages/chevrotain/src/parse/cst/cst.ts b/packages/chevrotain/src/parse/cst/cst.ts
+index 9532bbd9..cfaa160e 100644
+--- a/packages/chevrotain/src/parse/cst/cst.ts
++++ b/packages/chevrotain/src/parse/cst/cst.ts
+@@ -67,10 +67,11 @@ export function addTerminalToCst(
+   token: IToken,
+   tokenTypeName: string,
+ ): void {
+-  if (node.children[tokenTypeName] === undefined) {
++  const children = node.children[tokenTypeName];
++  if (children === undefined) {
+     node.children[tokenTypeName] = [token];
+   } else {
+-    node.children[tokenTypeName].push(token);
++    children.push(token);
+   }
+ }
+
+@@ -79,9 +80,10 @@ export function addNoneTerminalToCst(
+   ruleName: string,
+   ruleResult: any,
+ ): void {
+-  if (node.children[ruleName] === undefined) {
++  const children = node.children[ruleName];
++  if (children === undefined) {
+     node.children[ruleName] = [ruleResult];
+   } else {
+-    node.children[ruleName].push(ruleResult);
++    children.push(ruleResult);
+   }
+ }

@@ -1,0 +1,40 @@
+diff --git a/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts b/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts
+index 7565390e..1daf5c98 100644
+--- a/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts
++++ b/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts
+@@ -423,12 +423,13 @@ export class RecognizerEngine {
+       };
+ 
+       // 2nd..nth iterations
+-      while (this.tokenMatcher(this.LA_FAST(1), separator) === true) {
+-        // note that this CONSUME will never enter recovery because
+-        // the separatorLookAheadFunc checks that the separator really does exist.
+-        this.CONSUME(separator);
++      let next = this.LA_FAST(1);
++      while (this.tokenMatcher(next, separator) === true) {
++        this.consumeToken();
++        this.cstPostTerminal(separator.name, next);
+         // No need for checking infinite loop here due to consuming the separator.
+         (<GrammarAction<OUT>>action).call(this);
++        next = this.LA_FAST(1);
+       }
+ 
+       // Performance optimization: "attemptInRepetitionRecovery" will be defined as NOOP unless recovery is enabled
+@@ -518,12 +519,13 @@ export class RecognizerEngine {
+         return this.tokenMatcher(this.LA_FAST(1), separator);
+       };
+       // 2nd..nth iterations
+-      while (this.tokenMatcher(this.LA_FAST(1), separator) === true) {
+-        // note that this CONSUME will never enter recovery because
+-        // the separatorLookAheadFunc checks that the separator really does exist.
+-        this.CONSUME(separator);
++      let next = this.LA_FAST(1);
++      while (this.tokenMatcher(next, separator) === true) {
++        this.consumeToken();
++        this.cstPostTerminal(separator.name, next);
+         // No need for checking infinite loop here due to consuming the separator.
+         action.call(this);
++        next = this.LA_FAST(1);
+       }
+ 
+       // Performance optimization: "attemptInRepetitionRecovery" will be defined as NOOP unless recovery is enabled

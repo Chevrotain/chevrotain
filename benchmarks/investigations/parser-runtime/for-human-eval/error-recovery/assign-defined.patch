@@ -1,0 +1,158 @@
+diff --git a/packages/gast/src/model.ts b/packages/gast/src/model.ts
+index 0985b51f..64354989 100644
+--- a/packages/gast/src/model.ts
++++ b/packages/gast/src/model.ts
+@@ -58,7 +58,7 @@ export class NonTerminal
+     idx?: number;
+   }) {
+     super([]);
+-    Object.assign(this, pickOnlyDefined(options));
++    assignDefined(this, options);
+   }
+ 
+   set definition(definition: IProduction[]) {
+@@ -88,7 +88,7 @@ export class Rule extends AbstractProduction {
+     orgText?: string;
+   }) {
+     super(options.definition);
+-    Object.assign(this, pickOnlyDefined(options));
++    assignDefined(this, options);
+   }
+ }
+ 
+@@ -100,7 +100,7 @@ export class Alternative extends AbstractProduction {
+     ignoreAmbiguities?: boolean;
+   }) {
+     super(options.definition);
+-    Object.assign(this, pickOnlyDefined(options));
++    assignDefined(this, options);
+   }
+ }
+ 
+@@ -117,7 +117,7 @@ export class Option
+     maxLookahead?: number;
+   }) {
+     super(options.definition);
+-    Object.assign(this, pickOnlyDefined(options));
++    assignDefined(this, options);
+   }
+ }
+ 
+@@ -134,7 +134,7 @@ export class RepetitionMandatory
+     maxLookahead?: number;
+   }) {
+     super(options.definition);
+-    Object.assign(this, pickOnlyDefined(options));
++    assignDefined(this, options);
+   }
+ }
+ 
+@@ -152,7 +152,7 @@ export class RepetitionMandatoryWithSeparator
+     idx?: number;
+   }) {
+     super(options.definition);
+-    Object.assign(this, pickOnlyDefined(options));
++    assignDefined(this, options);
+   }
+ }
+ 
+@@ -170,7 +170,7 @@ export class Repetition
+     maxLookahead?: number;
+   }) {
+     super(options.definition);
+-    Object.assign(this, pickOnlyDefined(options));
++    assignDefined(this, options);
+   }
+ }
+ 
+@@ -188,7 +188,7 @@ export class RepetitionWithSeparator
+     idx?: number;
+   }) {
+     super(options.definition);
+-    Object.assign(this, pickOnlyDefined(options));
++    assignDefined(this, options);
+   }
+ }
+ 
+@@ -216,7 +216,7 @@ export class Alternation
+     maxLookahead?: number;
+   }) {
+     super(options.definition);
+-    Object.assign(this, pickOnlyDefined(options));
++    assignDefined(this, options);
+   }
+ }
+ 
+@@ -230,7 +230,7 @@ export class Terminal implements IProductionWithOccurrence {
+     label?: string;
+     idx?: number;
+   }) {
+-    Object.assign(this, pickOnlyDefined(options));
++    assignDefined(this, options);
+   }
+ 
+   accept(visitor: IGASTVisitor): void {
+@@ -383,8 +383,8 @@ export function serializeProduction(node: IProduction): ISerializedGast {
+   }
+ }
+ 
+-function pickOnlyDefined(obj: Object): any {
+-  return Object.fromEntries(
+-    Object.entries(obj).filter(([, v]) => v !== undefined),
+-  );
++function assignDefined(target: Record<string, any>, options: object): void {
++  for (const [key, value] of Object.entries(options)) {
++    if (value !== undefined) target[key] = value;
++  }
+ }
+diff --git a/packages/gast/test/model_spec.ts b/packages/gast/test/model_spec.ts
+index 400866af..731d2bdb 100644
+--- a/packages/gast/test/model_spec.ts
++++ b/packages/gast/test/model_spec.ts
+@@ -24,6 +24,46 @@ function createDummyToken(opts: ITokenConfig): TokenType {
+ }
+ 
+ describe("the gast model", () => {
++  it("copies only defined enumerable string properties and preserves defaults", () => {
++    const key = Symbol("option");
++    const options = Object.assign(Object.create({ inherited: true }), {
++      definition: [],
++      idx: undefined,
++      maxLookahead: 0,
++      [key]: true,
++    });
++    Object.defineProperty(options, "hidden", { value: true });
++    const option = new Option(Object.freeze(options));
++    expect(option.idx).to.equal(1);
++    expect(option.maxLookahead).to.equal(0);
++    expect(option.definition).to.equal(options.definition);
++    expect(Reflect.ownKeys(option)).to.deep.equal([
++      "_definition",
++      "idx",
++      "maxLookahead",
++    ]);
++  });
++
++  it("reads all options before it calls a setter", () => {
++    const calls: string[] = [];
++    class WithSetter extends Alternative {
++      set extra(value: boolean) {
++        calls.push(`set ${value}`);
++      }
++    }
++    const options = {
++      definition: [],
++      extra: false,
++      get ignoreAmbiguities() {
++        calls.push("get");
++        return true;
++      },
++    };
++    const alt = new WithSetter(options);
++    expect(calls).to.deep.equal(["get", "set false"]);
++    expect(alt.ignoreAmbiguities).to.equal(true);
++  });
++
+   describe("the ProdRef class", () => {
+     it("will always return a valid empty definition, even if it's ref is unresolved", () => {
+       const prodRef = new NonTerminal({

@@ -1,0 +1,18 @@
+diff --git a/benchmarks/nodejs-parser/src/measurement.ts b/benchmarks/nodejs-parser/src/measurement.ts
+index c5e9c48..3c1b75f 100644
+--- a/benchmarks/nodejs-parser/src/measurement.ts
++++ b/benchmarks/nodejs-parser/src/measurement.ts
+@@ -10,11 +10,13 @@ export function measure(
+   tokens: Parser["input"],
+   options: RunOptions,
+ ) {
++  const ParserClass = parser.constructor as new () => Parser;
+   function batch(duration: number): Batch {
+     let documents = 0;
+     const start = performance.now();
+     let elapsedMs: number;
+     do {
++      const parser = new ParserClass();
+       parser.input = tokens;
+       parser.parse();
+       if (parser.errors.length) throw Error(parser.errors[0].message);

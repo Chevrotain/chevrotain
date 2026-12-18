@@ -1,0 +1,38 @@
+diff --git a/packages/chevrotain/src/parse/grammar/lookahead.ts b/packages/chevrotain/src/parse/grammar/lookahead.ts
+index e8ba8f44..652764c8 100644
+--- a/packages/chevrotain/src/parse/grammar/lookahead.ts
++++ b/packages/chevrotain/src/parse/grammar/lookahead.ts
+@@ -221,22 +221,19 @@ export function buildAlternativesLookAheadFunc(
+       return currAlt.flat();
+     });
+
+-    const choiceToAlt = singleTokenAlts.reduce(
+-      (result, currAlt, idx) => {
+-        currAlt.forEach((currTokType) => {
+-          if (!(currTokType.tokenTypeIdx! in result)) {
+-            result[currTokType.tokenTypeIdx!] = idx;
++    const choiceToAlt = singleTokenAlts.reduce((result, currAlt, idx) => {
++      currAlt.forEach((currTokType) => {
++        if (!(currTokType.tokenTypeIdx! in result)) {
++          result[currTokType.tokenTypeIdx!] = idx;
++        }
++        currTokType.categoryMatches!.forEach((currExtendingType) => {
++          if (!Object.hasOwn(result, currExtendingType)) {
++            result[currExtendingType] = idx;
+           }
+-          currTokType.categoryMatches!.forEach((currExtendingType) => {
+-            if (!Object.hasOwn(result, currExtendingType)) {
+-              result[currExtendingType] = idx;
+-            }
+-          });
+         });
+-        return result;
+-      },
+-      {} as Record<number, number>,
+-    );
++      });
++      return result;
++    }, [] as number[]);
+
+     /**
+      * @returns {number} - The chosen alternative index

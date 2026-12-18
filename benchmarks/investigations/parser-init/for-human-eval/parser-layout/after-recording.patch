@@ -1,0 +1,46 @@
+diff --git a/packages/chevrotain/src/parse/parser/parser.ts b/packages/chevrotain/src/parse/parser/parser.ts
+index 0af4ae2b..3b3016b8 100644
+--- a/packages/chevrotain/src/parse/parser/parser.ts
++++ b/packages/chevrotain/src/parse/parser/parser.ts
+@@ -138,13 +138,6 @@ export class Parser {
+       this.selfAnalysisDone = true;
+       const className = this.className;
+ 
+-      this.TRACE_INIT("toFastProps", () => {
+-        // Without this voodoo magic the parser would be x3-x4 slower
+-        // It seems it is better to invoke `toFastProperties` **before**
+-        // Any manipulations of the `this` object done during the recording phase.
+-        toFastProperties(this);
+-      });
+-
+       this.TRACE_INIT("Grammar Recording", () => {
+         try {
+           this.enableRecording();
+@@ -168,6 +161,11 @@ export class Parser {
+         }
+       });
+ 
++      // Wait until the recorder has removed its temporary DSL methods.
++      this.TRACE_INIT("toFastProps", () => {
++        toFastProperties(this);
++      });
++
+       let resolverErrors: IParserDefinitionError[] = [];
+       this.TRACE_INIT("Grammar Resolving", () => {
+         resolverErrors = resolveGrammar({
+diff --git a/packages/chevrotain/test/parse/traits/perf_tracer_spec.ts b/packages/chevrotain/test/parse/traits/perf_tracer_spec.ts
+index 6af41f4f..2d80c709 100644
+--- a/packages/chevrotain/test/parse/traits/perf_tracer_spec.ts
++++ b/packages/chevrotain/test/parse/traits/perf_tracer_spec.ts
+@@ -47,7 +47,10 @@ describe("Chevrotain's Init Performance Tracing", () => {
+ 
+     expect(consoleLogSpy).to.have.been.called;
+     expect(consoleLogSpy.args[0][0]).to.include("--> <performSelfAnalysis>");
+-    expect(consoleLogSpy.args[1][0]).to.include("\t--> <toFastProps>");
++    expect(consoleLogSpy.args[1][0]).to.include("\t--> <Grammar Recording>");
++    expect(consoleLogSpy.args.map(([line]) => line)).to.include(
++      "\t--> <toFastProps>",
++    );
+   });
+ 
+   it("Will trace one level with traceInitPerf = 1", () => {

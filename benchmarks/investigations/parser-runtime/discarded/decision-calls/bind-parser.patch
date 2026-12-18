@@ -1,0 +1,111 @@
+diff --git a/packages/chevrotain/src/parse/parser/traits/looksahead.ts b/packages/chevrotain/src/parse/parser/traits/looksahead.ts
+index d3a03872..2b65b55c 100644
+--- a/packages/chevrotain/src/parse/parser/traits/looksahead.ts
++++ b/packages/chevrotain/src/parse/parser/traits/looksahead.ts
+@@ -79,7 +79,7 @@ export class LooksAhead {
+ 
+             const ruleIdx = this.fullRuleNameToShort[currRule.name];
+             this.orCache[ruleIdx] ??= [];
+-            this.orCache[ruleIdx][currProd.idx] = laFunc;
++            this.orCache[ruleIdx][currProd.idx] = laFunc.bind(this);
+           });
+         });
+ 
+@@ -162,7 +162,7 @@ export class LooksAhead {
+         });
+         const ruleIdx = this.fullRuleNameToShort[rule.name];
+         methodCache[ruleIdx] ??= [];
+-        methodCache[ruleIdx][prodOccurrence] = laFunc;
++        methodCache[ruleIdx][prodOccurrence] = laFunc.bind(this);
+       },
+     );
+   }
+diff --git a/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts b/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts
+index 7565390e..43800487 100644
+--- a/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts
++++ b/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts
+@@ -335,14 +335,14 @@ export class RecognizerEngine {
+       if (predicate !== undefined) {
+         const orgLookaheadFunction = lookAheadFunc;
+         lookAheadFunc = () => {
+-          return predicate.call(this) && orgLookaheadFunction.call(this);
++          return predicate.call(this) && orgLookaheadFunction();
+         };
+       }
+     } else {
+       action = actionORMethodDef;
+     }
+ 
+-    if (lookAheadFunc.call(this) === true) {
++    if (lookAheadFunc() === true) {
+       return action.call(this);
+     }
+     return undefined;
+@@ -363,19 +363,16 @@ export class RecognizerEngine {
+       if (predicate !== undefined) {
+         const orgLookaheadFunction = lookAheadFunc;
+         lookAheadFunc = () => {
+-          return predicate.call(this) && orgLookaheadFunction.call(this);
++          return predicate.call(this) && orgLookaheadFunction();
+         };
+       }
+     } else {
+       action = actionORMethodDef;
+     }
+ 
+-    if ((<Function>lookAheadFunc).call(this) === true) {
++    if (lookAheadFunc() === true) {
+       let notStuck = this.doSingleRepetition(action);
+-      while (
+-        (<Function>lookAheadFunc).call(this) === true &&
+-        notStuck === true
+-      ) {
++      while (lookAheadFunc() === true && notStuck === true) {
+         notStuck = this.doSingleRepetition(action);
+       }
+     } else {
+@@ -413,7 +410,7 @@ export class RecognizerEngine {
+       this.atLeastOneSepCache[this.currRuleShortName][prodOccurrence];
+ 
+     // 1st iteration
+-    if (firstIterationLookaheadFunc.call(this) === true) {
++    if (firstIterationLookaheadFunc() === true) {
+       (<GrammarAction<OUT>>action).call(this);
+ 
+       //  TODO: Optimization can move this function construction into "attemptInRepetitionRecovery"
+@@ -471,7 +468,7 @@ export class RecognizerEngine {
+       if (predicate !== undefined) {
+         const orgLookaheadFunction = lookaheadFunction;
+         lookaheadFunction = () => {
+-          return predicate.call(this) && orgLookaheadFunction.call(this);
++          return predicate.call(this) && orgLookaheadFunction();
+         };
+       }
+     } else {
+@@ -479,7 +476,7 @@ export class RecognizerEngine {
+     }
+ 
+     let notStuck = true;
+-    while (lookaheadFunction.call(this) === true && notStuck === true) {
++    while (lookaheadFunction() === true && notStuck === true) {
+       notStuck = this.doSingleRepetition(action);
+     }
+ 
+@@ -511,7 +508,7 @@ export class RecognizerEngine {
+       this.manySepCache[this.currRuleShortName][prodOccurrence];
+ 
+     // 1st iteration
+-    if (firstIterationLaFunc.call(this) === true) {
++    if (firstIterationLaFunc() === true) {
+       action.call(this);
+ 
+       const separatorLookAheadFunc = () => {
+@@ -602,7 +599,7 @@ export class RecognizerEngine {
+     const alts = Array.isArray(altsOrOpts) ? altsOrOpts : altsOrOpts.DEF;
+ 
+     const laFunc = this.orCache[this.currRuleShortName][occurrence];
+-    const altIdxToTake = laFunc.call(this, alts);
++    const altIdxToTake = laFunc(alts);
+     if (altIdxToTake !== undefined) {
+       const chosenAlternative: any = alts[altIdxToTake];
+       return chosenAlternative.ALT.call(this);

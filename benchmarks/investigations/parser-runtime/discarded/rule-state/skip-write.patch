@@ -1,0 +1,50 @@
+diff --git a/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts b/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts
+index 7565390e..ac2a0cb2 100644
+--- a/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts
++++ b/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts
+@@ -784,7 +784,13 @@ export class RecognizerEngine {
+     idxInCallingRule: number,
+   ): void {
+     const depth = ++this.RULE_STACK_IDX;
+-    this.RULE_OCCURRENCE_STACK[depth] = idxInCallingRule;
++    const occurrences = this.RULE_OCCURRENCE_STACK;
++    if (
++      depth >= occurrences.length ||
++      !Object.is(occurrences[depth], idxInCallingRule)
++    ) {
++      occurrences[depth] = idxInCallingRule;
++    }
+     this.RULE_STACK[depth] = shortName;
+     this.currRuleShortName = shortName;
+   }
+diff --git a/packages/chevrotain/test/parse/recognizer_spec.ts b/packages/chevrotain/test/parse/recognizer_spec.ts
+index 811ce59d..6c640e08 100644
+--- a/packages/chevrotain/test/parse/recognizer_spec.ts
++++ b/packages/chevrotain/test/parse/recognizer_spec.ts
+@@ -49,6 +49,26 @@ function defineRecognizerSpecs(
+     });
+ 
+     describe("The Parsing DSL", () => {
++      it("preserves the exact subrule occurrence at a reused depth", () => {
++        class OccurrenceParser extends EmbeddedActionsParser {
++          child = this.RULE("child", () => this.CONSUME(IntTok));
++          first = this.RULE("first", () => this.subrule(0, this.child));
++          second = this.RULE("second", () => this.subrule(-0, this.child));
++          constructor() {
++            super(ALL_TOKENS);
++            this.performSelfAnalysis();
++          }
++        }
++        const parser = new OccurrenceParser();
++        for (const occurrence of [0, -0, -0, 0]) {
++          parser.input = [];
++          if (Object.is(occurrence, -0)) parser.second();
++          else parser.first();
++          const stack = parser.errors[0].context.ruleOccurrenceStack;
++          expect(Object.is(stack[1], occurrence)).to.be.true;
++        }
++      });
++
+       it("provides a production SUBRULE1-5 that invokes another rule", () => {
+         class SubRuleTestParser extends EmbeddedActionsParser {
+           private result = "";

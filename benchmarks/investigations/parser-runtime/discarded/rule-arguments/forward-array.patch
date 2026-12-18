@@ -1,0 +1,118 @@
+diff --git a/packages/chevrotain/src/parse/parser/traits/recognizer_api.ts b/packages/chevrotain/src/parse/parser/traits/recognizer_api.ts
+index 17b3129a..8be2505e 100644
+--- a/packages/chevrotain/src/parse/parser/traits/recognizer_api.ts
++++ b/packages/chevrotain/src/parse/parser/traits/recognizer_api.ts
+@@ -722,13 +722,14 @@ export class RecognizerApi {
+   ): () => boolean {
+     // Use coreRule to bypass root-level hooks (onBeforeParse/onAfterParse).
+     // Backtracking is speculative and should not trigger parse lifecycle hooks.
+-    const ruleToCall = (grammarRule as any).coreRule ?? grammarRule;
++    const coreRule = (grammarRule as ParserMethodInternal<ARGS, T>).coreRule;
+     return function () {
+       // save org state
+       this.isBackTrackingStack.push(1);
+       const orgState = this.saveRecogState();
+       try {
+-        ruleToCall.apply(this, args);
++        if (coreRule !== undefined) coreRule.call(this, args);
++        else grammarRule.apply(this, args);
+         // if no exception was thrown we have succeed parsing the rule.
+         return true;
+       } catch (e) {
+diff --git a/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts b/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts
+index 7565390e..79d2518c 100644
+--- a/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts
++++ b/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts
+@@ -206,14 +206,14 @@ export class RecognizerEngine {
+     this.shortRuleNameToFull[shortName] = ruleName;
+     this.fullRuleNameToShort[ruleName] = shortName;
+
+-    let coreRuleFunction: ParserMethod<ARGS, R>;
++    let coreRuleFunction: ParserMethodInternal<ARGS, R>["coreRule"];
+
+     // Micro optimization, only check the condition **once** on rule definition
+     // instead of **every single** rule invocation.
+     if (this.outputCst === true) {
+       coreRuleFunction = function invokeRuleWithTry(
+         this: MixedInParser,
+-        ...args: ARGS
++        args?: ARGS,
+       ): R {
+         try {
+           this.ruleInvocationStateUpdate(shortName, this.subruleIdx);
+@@ -232,7 +232,7 @@ export class RecognizerEngine {
+     } else {
+       coreRuleFunction = function invokeRuleWithTryCst(
+         this: MixedInParser,
+-        ...args: ARGS
++        args?: ARGS,
+       ): R {
+         try {
+           this.ruleInvocationStateUpdate(shortName, this.subruleIdx);
+@@ -252,7 +252,7 @@ export class RecognizerEngine {
+     ): R {
+       this.onBeforeParse(ruleName);
+       try {
+-        return coreRuleFunction.apply(this, args);
++        return coreRuleFunction.call(this, args);
+       } finally {
+         this.onAfterParse(ruleName);
+       }
+@@ -633,7 +633,7 @@ export class RecognizerEngine {
+       const args = options !== undefined ? options.ARGS : undefined;
+       this.subruleIdx = idx;
+       // Use coreRule to bypass root-level hooks (onBeforeParse/onAfterParse)
+-      ruleResult = ruleToCall.coreRule.apply(this, args);
++      ruleResult = ruleToCall.coreRule.call(this, args);
+       this.cstPostNonTerminal(
+         ruleResult,
+         options !== undefined && options.LABEL !== undefined
+diff --git a/packages/chevrotain/src/parse/parser/types.ts b/packages/chevrotain/src/parse/parser/types.ts
+index edf5fac7..f541addc 100644
+--- a/packages/chevrotain/src/parse/parser/types.ts
++++ b/packages/chevrotain/src/parse/parser/types.ts
+@@ -16,7 +16,7 @@ export type ParserMethodInternal<ARGS extends unknown[], R> = ParserMethod<
+    * Used by subruleInternal and BACKTRACK to invoke rules without triggering
+    * the before/after parse hooks that should only fire for top-level (root) invocations.
+    */
+-  coreRule: ParserMethod<ARGS, R>;
++  coreRule: (args?: ARGS) => R;
+ };
+
+ export type IParserConfigInternal = IParserConfig & { outputCst: boolean };
+diff --git a/packages/chevrotain/test/parse/recognizer_spec.ts b/packages/chevrotain/test/parse/recognizer_spec.ts
+index 811ce59d..47882f6e 100644
+--- a/packages/chevrotain/test/parse/recognizer_spec.ts
++++ b/packages/chevrotain/test/parse/recognizer_spec.ts
+@@ -156,6 +156,31 @@ function defineRecognizerSpecs(
+         expect(result.numbers).to.equal("654321");
+       });
+
++      it("forwards root arguments through BACKTRACK and SUBRULE", () => {
++        class ArgsParser extends EmbeddedActionsParser {
++          seen: unknown[][] = [];
++          child = this.RULE("child", (...args: unknown[]) => {
++            this.CONSUME(IntTok);
++            this.ACTION(() => this.seen.push(args));
++            return args;
++          });
++          top = this.RULE("top", (...args: unknown[]) => {
++            this.ACTION(() => this.BACKTRACK(this.child, args).call(this));
++            return this.SUBRULE(this.child, { ARGS: args });
++          });
++          constructor() {
++            super(ALL_TOKENS);
++            this.performSelfAnalysis();
++          }
++        }
++        const parser = new ArgsParser();
++        parser.input = [createTokenInstance(IntTok)];
++        const args = [0, undefined, ["nested"]];
++        expect(parser.top(...args)).to.deep.equal(args);
++        expect(parser.seen).to.deep.equal([args, args]);
++        expect(parser.errors).to.be.empty;
++      });
++
+       describe("supports EMPTY(...) alternative convenience function", () => {
+         class EmptyAltParser extends EmbeddedActionsParser {
+           constructor(input: IToken[] = []) {

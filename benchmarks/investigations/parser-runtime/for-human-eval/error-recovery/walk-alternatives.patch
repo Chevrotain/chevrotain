@@ -1,0 +1,18 @@
+diff --git a/packages/chevrotain/src/parse/grammar/rest.ts b/packages/chevrotain/src/parse/grammar/rest.ts
+index cae42136..3241508b 100644
+--- a/packages/chevrotain/src/parse/grammar/rest.ts
++++ b/packages/chevrotain/src/parse/grammar/rest.ts
+@@ -136,11 +136,8 @@ export abstract class RestWalker {
+     const fullOrRest = currRest.concat(prevRest);
+     // walk all different alternatives
+     orProd.definition.forEach((alt) => {
+-      // wrapping each alternative in a single definition wrapper
+-      // to avoid errors in computing the rest of that alternative in the invocation to computeInProdFollows
+-      // (otherwise for OR([alt1,alt2]) alt2 will be considered in 'rest' of alt1
+-      const prodWrapper = new Alternative({ definition: [alt] });
+-      this.walk(prodWrapper, <any>fullOrRest);
++      // Sibling alternatives are never part of this alternative's suffix.
++      this.walk(alt, fullOrRest);
+     });
+   }
+ }

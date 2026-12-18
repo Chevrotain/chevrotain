@@ -1,0 +1,66 @@
+diff --git a/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts b/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts
+index 7565390e..e796a853 100644
+--- a/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts
++++ b/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts
+@@ -215,33 +215,52 @@ export class RecognizerEngine {
+         this: MixedInParser,
+         ...args: ARGS
+       ): R {
++        let result: R;
+         try {
+           this.ruleInvocationStateUpdate(shortName, this.subruleIdx);
+           this.cstInvocationStateUpdate(ruleName);
+           impl.apply(this, args);
+           const cst = this.CST_STACK[this.CST_STACK.length - 1];
+           this.cstPostRule(cst);
+-          return cst as unknown as R;
++          result = cst as unknown as R;
+         } catch (e) {
+-          return this.invokeRuleCatch(e, resyncEnabled, recoveryValueFunc) as R;
+-        } finally {
+-          this.ruleFinallyStateUpdate();
+-          this.cstFinallyStateUpdate();
++          try {
++            return this.invokeRuleCatch(
++              e,
++              resyncEnabled,
++              recoveryValueFunc,
++            ) as R;
++          } finally {
++            this.ruleFinallyStateUpdate();
++            this.cstFinallyStateUpdate();
++          }
+         }
++        this.ruleFinallyStateUpdate();
++        this.cstFinallyStateUpdate();
++        return result;
+       };
+     } else {
+       coreRuleFunction = function invokeRuleWithTryCst(
+         this: MixedInParser,
+         ...args: ARGS
+       ): R {
++        let result: R;
+         try {
+           this.ruleInvocationStateUpdate(shortName, this.subruleIdx);
+-          return impl.apply(this, args);
++          result = impl.apply(this, args);
+         } catch (e) {
+-          return this.invokeRuleCatch(e, resyncEnabled, recoveryValueFunc) as R;
+-        } finally {
+-          this.ruleFinallyStateUpdate();
++          try {
++            return this.invokeRuleCatch(
++              e,
++              resyncEnabled,
++              recoveryValueFunc,
++            ) as R;
++          } finally {
++            this.ruleFinallyStateUpdate();
++          }
+         }
++        this.ruleFinallyStateUpdate();
++        return result;
+       };
+     }
+ 

@@ -1,0 +1,214 @@
+diff --git a/packages/chevrotain/src/parse/parser/traits/looksahead.ts b/packages/chevrotain/src/parse/parser/traits/looksahead.ts
+index d3a03872..453e55da 100644
+--- a/packages/chevrotain/src/parse/parser/traits/looksahead.ts
++++ b/packages/chevrotain/src/parse/parser/traits/looksahead.ts
+@@ -17,6 +17,12 @@ import {
+   Rule,
+ } from "@chevrotain/gast";
+ import { LLkLookaheadStrategy } from "../../grammar/llk_lookahead.js";
++import {
++  NextTerminalAfterAtLeastOneSepWalker,
++  NextTerminalAfterAtLeastOneWalker,
++  NextTerminalAfterManySepWalker,
++  NextTerminalAfterManyWalker,
++} from "../../grammar/interpreter.js";
+ 
+ /**
+  * Trait responsible for the lookahead related utilities and optimizations.
+@@ -66,6 +72,33 @@ export class LooksAhead {
+           repetitionWithSeparator,
+         } = collectMethods(currRule);
+ 
++        if (this.recoveryEnabled) {
++          const ruleIdx = this.fullRuleNameToShort[currRule.name];
++          for (const [productions, cache, Walker] of [
++            [repetition, this.firstAfterManyCache, NextTerminalAfterManyWalker],
++            [
++              repetitionMandatory,
++              this.firstAfterAtLeastOneCache,
++              NextTerminalAfterAtLeastOneWalker,
++            ],
++            [
++              repetitionWithSeparator,
++              this.firstAfterManySepCache,
++              NextTerminalAfterManySepWalker,
++            ],
++            [
++              repetitionMandatoryWithSeparator,
++              this.firstAfterAtLeastOneSepCache,
++              NextTerminalAfterAtLeastOneSepWalker,
++            ],
++          ] as const) {
++            for (const { idx } of productions) {
++              cache[ruleIdx] ??= [];
++              cache[ruleIdx][idx] = new Walker(currRule, idx).startWalking();
++            }
++          }
++        }
++
+         alternation.forEach((currProd) => {
+           const prodIdx = currProd.idx === 0 ? "" : currProd.idx;
+           this.TRACE_INIT(`${getProductionDslName(currProd)}${prodIdx}`, () => {
+diff --git a/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts b/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts
+index 7565390e..eb83c97f 100644
+--- a/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts
++++ b/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts
+@@ -23,14 +23,7 @@ import {
+   NotAllInputParsedException,
+ } from "../../exceptions_public.js";
+ import { PROD_TYPE } from "../../grammar/lookahead.js";
+-import {
+-  AbstractNextTerminalAfterProductionWalker,
+-  IFirstAfterRepetition,
+-  NextTerminalAfterAtLeastOneSepWalker,
+-  NextTerminalAfterAtLeastOneWalker,
+-  NextTerminalAfterManySepWalker,
+-  NextTerminalAfterManyWalker,
+-} from "../../grammar/interpreter.js";
++import { IFirstAfterRepetition } from "../../grammar/interpreter.js";
+ import {
+   DEFAULT_RULE_CONFIG,
+   END_OF_FILE,
+@@ -397,7 +390,6 @@ export class RecognizerEngine {
+       <any>lookAheadFunc,
+       this.firstAfterAtLeastOneCache,
+       prodOccurrence,
+-      NextTerminalAfterAtLeastOneWalker,
+     );
+   }
+ 
+@@ -439,13 +431,11 @@ export class RecognizerEngine {
+           separator,
+           separatorLookAheadFunc,
+           action,
+-          NextTerminalAfterAtLeastOneSepWalker,
+           this.firstAfterAtLeastOneSepCache,
+         ],
+         separatorLookAheadFunc,
+         this.firstAfterAtLeastOneSepCache,
+         prodOccurrence,
+-        NextTerminalAfterAtLeastOneSepWalker,
+       );
+     } else {
+       throw this.raiseEarlyExitException(
+@@ -490,7 +480,6 @@ export class RecognizerEngine {
+       <any>lookaheadFunction,
+       this.firstAfterManyCache,
+       prodOccurrence,
+-      NextTerminalAfterManyWalker,
+       // The notStuck parameter is only relevant when "attemptInRepetitionRecovery"
+       // is invoked from manyInternal, in the MANY_SEP case and AT_LEAST_ONE[_SEP]
+       // An infinite loop cannot occur as:
+@@ -534,13 +523,11 @@ export class RecognizerEngine {
+           separator,
+           separatorLookAheadFunc,
+           action,
+-          NextTerminalAfterManySepWalker,
+           this.firstAfterManySepCache,
+         ],
+         separatorLookAheadFunc,
+         this.firstAfterManySepCache,
+         prodOccurrence,
+-        NextTerminalAfterManySepWalker,
+       );
+     }
+   }
+@@ -551,7 +538,6 @@ export class RecognizerEngine {
+     separator: TokenType,
+     separatorLookAheadFunc: () => boolean,
+     action: GrammarAction<OUT>,
+-    nextTerminalAfterWalker: typeof AbstractNextTerminalAfterProductionWalker,
+     cache: IFirstAfterRepetition[][],
+   ): void {
+     while (separatorLookAheadFunc()) {
+@@ -569,18 +555,10 @@ export class RecognizerEngine {
+     /* istanbul ignore else */
+     this.attemptInRepetitionRecovery(
+       this.repetitionSepSecondInternal,
+-      [
+-        prodOccurrence,
+-        separator,
+-        separatorLookAheadFunc,
+-        action,
+-        nextTerminalAfterWalker,
+-        cache,
+-      ],
++      [prodOccurrence, separator, separatorLookAheadFunc, action, cache],
+       separatorLookAheadFunc,
+       cache,
+       prodOccurrence,
+-      nextTerminalAfterWalker,
+     );
+   }
+ 
+diff --git a/packages/chevrotain/src/parse/parser/traits/recoverable.ts b/packages/chevrotain/src/parse/parser/traits/recoverable.ts
+index c2ae7ea4..eb940d7e 100644
+--- a/packages/chevrotain/src/parse/parser/traits/recoverable.ts
++++ b/packages/chevrotain/src/parse/parser/traits/recoverable.ts
+@@ -4,7 +4,6 @@ import {
+   tokenMatcher,
+ } from "../../../scan/tokens_public.js";
+ import {
+-  AbstractNextTerminalAfterProductionWalker,
+   IFirstAfterRepetition,
+   NextAfterTokenWalker,
+ } from "../../grammar/interpreter.js";
+@@ -401,7 +400,6 @@ export class Recoverable {
+     lookaheadFunc: () => boolean,
+     cache: IFirstAfterRepetition[][],
+     prodOccurrence: number,
+-    nextToksWalker: typeof AbstractNextTerminalAfterProductionWalker,
+     notStuck?: boolean,
+   ): void {
+     // by default this is a NO-OP
+@@ -444,23 +442,9 @@ export function attemptInRepetitionRecovery(
+   lookaheadFunc: () => boolean,
+   cache: IFirstAfterRepetition[][],
+   prodOccurrence: number,
+-  nextToksWalker: typeof AbstractNextTerminalAfterProductionWalker,
+   notStuck?: boolean,
+ ): void {
+-  let ruleCache = cache[this.currRuleShortName];
+-  if (ruleCache === undefined) {
+-    ruleCache = [];
+-    cache[this.currRuleShortName] = ruleCache;
+-  }
+-  let firstAfterRepInfo = ruleCache[prodOccurrence];
+-  if (firstAfterRepInfo === undefined) {
+-    const currRuleName = this.getCurrRuleFullName();
+-    const ruleGrammar = this.getGAstProductions()[currRuleName];
+-    const walker: AbstractNextTerminalAfterProductionWalker =
+-      new nextToksWalker(ruleGrammar, prodOccurrence);
+-    firstAfterRepInfo = walker.startWalking();
+-    ruleCache[prodOccurrence] = firstAfterRepInfo;
+-  }
++  const firstAfterRepInfo = cache[this.currRuleShortName][prodOccurrence];
+ 
+   let expectTokAfterLastMatch = firstAfterRepInfo.token;
+   let nextTokIdx = firstAfterRepInfo.occurrence;
+diff --git a/packages/chevrotain/test/parse/recognizer_spec.ts b/packages/chevrotain/test/parse/recognizer_spec.ts
+index 811ce59d..e3e5bc36 100644
+--- a/packages/chevrotain/test/parse/recognizer_spec.ts
++++ b/packages/chevrotain/test/parse/recognizer_spec.ts
+@@ -499,14 +499,18 @@ function defineRecognizerSpecs(
+         }
+ 
+         const parser = new SharedOccurrenceRecoveryParser();
++        const caches = parser as unknown as MixedInParser;
++        const many = caches.firstAfterManyCache[0][0];
++        const atLeastOne = caches.firstAfterAtLeastOneCache[0][0];
++        expect(many.token).to.equal(PlusTok);
++        expect(atLeastOne.isEndOfRule).to.be.true;
+         parser.input = [IdentTok, PlusTok, MinusTok].map((tokType) =>
+           createTokenInstance(tokType),
+         );
+         parser.topRule();
+ 
+-        const caches = parser as unknown as MixedInParser;
+-        expect(caches.firstAfterManyCache[0][0].token).to.equal(PlusTok);
+-        expect(caches.firstAfterAtLeastOneCache[0][0].isEndOfRule).to.be.true;
++        expect(caches.firstAfterManyCache[0][0]).to.equal(many);
++        expect(caches.firstAfterAtLeastOneCache[0][0]).to.equal(atLeastOne);
+         expect(parser.errors).to.be.empty;
+       });
+ 

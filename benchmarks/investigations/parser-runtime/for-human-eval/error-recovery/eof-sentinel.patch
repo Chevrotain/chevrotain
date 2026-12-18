@@ -1,0 +1,71 @@
+diff --git a/packages/chevrotain/src/parse/parser/traits/recoverable.ts b/packages/chevrotain/src/parse/parser/traits/recoverable.ts
+index c2ae7ea4..b09facc6 100644
+--- a/packages/chevrotain/src/parse/parser/traits/recoverable.ts
++++ b/packages/chevrotain/src/parse/parser/traits/recoverable.ts
+@@ -18,7 +18,7 @@ import {
+ import { MismatchedTokenException } from "../../exceptions_public.js";
+ import { IN } from "../../constants.js";
+ import { MixedInParser } from "./parser_traits.js";
+-import { DEFAULT_PARSER_CONFIG } from "../parser.js";
++import { DEFAULT_PARSER_CONFIG, END_OF_FILE } from "../parser.js";
+ 
+ export const EOF_FOLLOW_KEY: any = {};
+ 
+@@ -296,9 +296,11 @@ export class Recoverable {
+   }
+ 
+   findReSyncTokenType(this: MixedInParser): TokenType {
++    let nextToken = this.LA_FAST(1);
++    // EOF is always the first entry in the flattened follow set.
++    if (nextToken === END_OF_FILE) return EOF;
+     const allPossibleReSyncTokTypes = this.flattenFollowSet();
+     // this loop will always terminate as EOF is always in the follow stack and also always (virtually) in the input
+-    let nextToken = this.LA_FAST(1);
+     let k = 2;
+     while (true) {
+       const foundMatch = allPossibleReSyncTokTypes.find((resyncTokType) => {
+diff --git a/packages/chevrotain/test/parse/recognizer_spec.ts b/packages/chevrotain/test/parse/recognizer_spec.ts
+index 811ce59d..d4f88e26 100644
+--- a/packages/chevrotain/test/parse/recognizer_spec.ts
++++ b/packages/chevrotain/test/parse/recognizer_spec.ts
+@@ -49,6 +49,40 @@ function defineRecognizerSpecs(
+     });
+ 
+     describe("The Parsing DSL", () => {
++      it("resynchronizes at the root without building a follow stack at EOF", () => {
++        class EndParser extends EmbeddedActionsParser {
++          top = this.RULE(
++            "top",
++            () => {
++              this.SUBRULE(this.item);
++              this.CONSUME(MinusTok);
++              return "ok";
++            },
++            { recoveryValueFunc: () => "root" },
++          );
++          item = this.RULE("item", () => {
++            this.CONSUME(PlusTok);
++            this.CONSUME(IntTok);
++          });
++          constructor() {
++            super(ALL_TOKENS, { recoveryEnabled: true });
++            this.performSelfAnalysis();
++          }
++        }
++        const parser = new EndParser();
++        (parser as unknown as MixedInParser).flattenFollowSet = () => {
++          throw Error("unexpected follow stack at EOF");
++        };
++        parser.input = [createTokenInstance(PlusTok)];
++        expect(parser.top()).to.equal("root");
++        expect(parser.errors).to.have.length(1);
++        expect(parser.errors[0].token.tokenType).to.equal(EOF);
++        expect(parser.errors[0].context.ruleStack).to.deep.equal([
++          "top",
++          "item",
++        ]);
++      });
++
+       it("provides a production SUBRULE1-5 that invokes another rule", () => {
+         class SubRuleTestParser extends EmbeddedActionsParser {
+           private result = "";

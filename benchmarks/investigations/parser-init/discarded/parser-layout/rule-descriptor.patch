@@ -1,0 +1,23 @@
+diff --git a/packages/chevrotain/src/parse/parser/traits/recognizer_api.ts b/packages/chevrotain/src/parse/parser/traits/recognizer_api.ts
+index 17b3129a..30f811d5 100644
+--- a/packages/chevrotain/src/parse/parser/traits/recognizer_api.ts
++++ b/packages/chevrotain/src/parse/parser/traits/recognizer_api.ts
+@@ -693,7 +693,17 @@ export class RecognizerApi {
+     this.definedRulesNames.push(name);
+ 
+     const ruleImplementation = this.defineRule(name, implementation, config);
+-    (this as any)[name] = ruleImplementation;
++    if (name in this) {
++      // Preserve setters and existing property descriptors.
++      (this as any)[name] = ruleImplementation;
++    } else {
++      Object.defineProperty(this, name, {
++        value: ruleImplementation,
++        writable: true,
++        enumerable: true,
++        configurable: true,
++      });
++    }
+     return ruleImplementation;
+   }
+ 

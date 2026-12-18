@@ -1,0 +1,43 @@
+diff --git a/packages/chevrotain/src/parse/parser/traits/tree_builder.ts b/packages/chevrotain/src/parse/parser/traits/tree_builder.ts
+index dce962e4..02a957b0 100644
+--- a/packages/chevrotain/src/parse/parser/traits/tree_builder.ts
++++ b/packages/chevrotain/src/parse/parser/traits/tree_builder.ts
+@@ -149,10 +149,13 @@ export class TreeBuilder {
+   }
+ 
+   cstInvocationStateUpdate(this: MixedInParser, fullRuleName: string): void {
+-    const cstNode: CstNode = {
+-      name: fullRuleName,
+-      children: Object.create(null),
+-    };
++    const children = Object.create(null);
++    // Reserve the location slot only for nodes that will use it.
++    const cstNode: CstNode =
++      this.nodeLocationTracking === "onlyOffset" ||
++      this.nodeLocationTracking === "full"
++        ? { name: fullRuleName, children, location: undefined }
++        : { name: fullRuleName, children };
+ 
+     this.setInitialNodeLocation(cstNode);
+     this.CST_STACK.push(cstNode);
+diff --git a/packages/chevrotain/test/parse/cst_spec.ts b/packages/chevrotain/test/parse/cst_spec.ts
+index 5faaaf79..53c99973 100644
+--- a/packages/chevrotain/test/parse/cst_spec.ts
++++ b/packages/chevrotain/test/parse/cst_spec.ts
+@@ -67,6 +67,8 @@ function defineTestSuite(recoveryMode: boolean) {
+       const parser = new CstTerminalParser(input);
+       const cst: any = parser.testRule();
+       expect(cst.name).to.equal("testRule");
++      expect(Object.hasOwn(cst, "location")).to.be.false;
++      expect(Object.hasOwn(cst.children.bamba[0], "location")).to.be.false;
+       expect(cst.children).to.have.keys("A", "B", "bamba");
+       expect(tokenStructuredMatcher(cst.children.A[0], A)).to.be.true;
+       expect(tokenStructuredMatcher(cst.children.B[0], B)).to.be.true;
+@@ -506,6 +508,7 @@ function defineTestSuite(recoveryMode: boolean) {
+       const cst = parser.testRule();
+       expect(cst.name).to.equal("testRule");
+       expect(cst.children).to.have.keys("B", "C", "first", "empty", "second");
++      expect(Object.keys(cst)).to.deep.equal(["name", "children", "location"]);
+       expect(tokenStructuredMatcher(cst.children.B[0], B)).to.be.true;
+       expect(tokenStructuredMatcher(cst.children.C[0], C)).to.be.true;
+ 

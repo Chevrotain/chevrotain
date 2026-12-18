@@ -1,0 +1,101 @@
+diff --git a/packages/chevrotain/src/parse/grammar/interpreter.ts b/packages/chevrotain/src/parse/grammar/interpreter.ts
+index d445e674..1b826d93 100644
+--- a/packages/chevrotain/src/parse/grammar/interpreter.ts
++++ b/packages/chevrotain/src/parse/grammar/interpreter.ts
+@@ -33,7 +33,6 @@ export abstract class AbstractNextPossibleTokensWalker extends RestWalker {
+ 
+   protected nextProductionName = "";
+   protected nextProductionOccurrence = 0;
+-  protected found = false;
+   protected isAtEndOfPath = false;
+ 
+   constructor(
+diff --git a/packages/chevrotain/src/parse/grammar/rest.ts b/packages/chevrotain/src/parse/grammar/rest.ts
+index cae42136..c7e8fb75 100644
+--- a/packages/chevrotain/src/parse/grammar/rest.ts
++++ b/packages/chevrotain/src/parse/grammar/rest.ts
+@@ -15,8 +15,11 @@ import { IProduction } from "@chevrotain/types";
+  *  A Grammar Walker that computes the "remaining" grammar "after" a productions in the grammar.
+  */
+ export abstract class RestWalker {
++  // A completed search can stop the loops in all enclosing productions.
++  protected found = false;
++
+   walk(prod: { definition: IProduction[] }, prevRest: any[] = []): void {
+-    prod.definition.forEach((subProd: IProduction, index) => {
++    prod.definition.some((subProd: IProduction, index) => {
+       const currRest = prod.definition.slice(index + 1);
+       /* istanbul ignore else */
+       if (subProd instanceof NonTerminal) {
+@@ -40,6 +43,7 @@ export abstract class RestWalker {
+       } else {
+         throw Error("non exhaustive match");
+       }
++      return this.found;
+     });
+   }
+ 
+@@ -135,12 +139,13 @@ export abstract class RestWalker {
+     // ABC(D|E|F)G => when finding the (D|E|F) the rest is G
+     const fullOrRest = currRest.concat(prevRest);
+     // walk all different alternatives
+-    orProd.definition.forEach((alt) => {
++    orProd.definition.some((alt) => {
+       // wrapping each alternative in a single definition wrapper
+       // to avoid errors in computing the rest of that alternative in the invocation to computeInProdFollows
+       // (otherwise for OR([alt1,alt2]) alt2 will be considered in 'rest' of alt1
+       const prodWrapper = new Alternative({ definition: [alt] });
+       this.walk(prodWrapper, <any>fullOrRest);
++      return this.found;
+     });
+   }
+ }
+diff --git a/packages/chevrotain/test/parse/grammar/interperter_spec.ts b/packages/chevrotain/test/parse/grammar/interperter_spec.ts
+index cd401ee9..571eb97c 100644
+--- a/packages/chevrotain/test/parse/grammar/interperter_spec.ts
++++ b/packages/chevrotain/test/parse/grammar/interperter_spec.ts
+@@ -154,6 +154,44 @@ describe("The Grammar Interpreter namespace", () => {
+   });
+ 
+   describe("The NextAfterTokenWalker", () => {
++    it("stops visiting siblings after a match inside a choice", () => {
++      const rule = new Rule({
++        name: "entry",
++        definition: [
++          new Alternation({
++            definition: [getActionTok(), getIdentTok()].map(
++              (terminalType) =>
++                new Alternative({
++                  definition: [new Terminal({ terminalType, idx: 1 })],
++                }),
++            ),
++          }),
++          new Terminal({ terminalType: getDotTok() }),
++        ],
++      });
++      let visitsAfterMatch = 0;
++      class Walker extends NextAfterTokenWalker {
++        walk(...args: Parameters<NextAfterTokenWalker["walk"]>) {
++          if (this.found) visitsAfterMatch++;
++          super.walk(...args);
++        }
++        walkTerminal(
++          ...args: Parameters<NextAfterTokenWalker["walkTerminal"]>
++        ) {
++          if (this.found) visitsAfterMatch++;
++          super.walkTerminal(...args);
++        }
++      }
++      const walker = new Walker(rule, {
++        ruleStack: ["entry"],
++        occurrenceStack: [0],
++        lastTok: getActionTok(),
++        lastTokOccurrence: 1,
++      });
++      expect(walker.startWalking()).to.deep.equal([getDotTok()]);
++      expect(visitsAfterMatch).to.equal(0);
++    });
++
+     it("can compute the next possible token types From ActionDec in scope of ActionDec #1", () => {
+       const caPath: ITokenGrammarPath = {
+         ruleStack: ["actionDec"],

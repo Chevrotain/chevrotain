@@ -1,0 +1,14 @@
+diff --git a/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts b/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts
+index 7565390e..0b997728 100644
+--- a/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts
++++ b/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts
+@@ -815,8 +815,7 @@ export class RecognizerEngine {
+     // Reset the shared depth index but keep arrays allocated to avoid re-allocation.
+     // Stale number values in unused slots are harmless.
+     this.RULE_STACK_IDX = -1;
+-    // TODO: extract a specific reset for TreeBuilder trait
+-    this.CST_STACK = [];
++    this.CST_STACK.length = 0;
+   }
+ 
+   /**

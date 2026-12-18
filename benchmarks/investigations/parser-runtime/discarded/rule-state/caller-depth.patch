@@ -1,0 +1,60 @@
+diff --git a/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts b/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts
+index 7565390e..36acc237 100644
+--- a/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts
++++ b/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts
+@@ -215,6 +215,8 @@ export class RecognizerEngine {
+         this: MixedInParser,
+         ...args: ARGS
+       ): R {
++        const caller = this.currRuleShortName;
++        const depth = this.RULE_STACK_IDX;
+         try {
+           this.ruleInvocationStateUpdate(shortName, this.subruleIdx);
+           this.cstInvocationStateUpdate(ruleName);
+@@ -225,7 +227,7 @@ export class RecognizerEngine {
+         } catch (e) {
+           return this.invokeRuleCatch(e, resyncEnabled, recoveryValueFunc) as R;
+         } finally {
+-          this.ruleFinallyStateUpdate();
++          this.ruleFinallyStateUpdate(caller, depth);
+           this.cstFinallyStateUpdate();
+         }
+       };
+@@ -234,13 +236,15 @@ export class RecognizerEngine {
+         this: MixedInParser,
+         ...args: ARGS
+       ): R {
++        const caller = this.currRuleShortName;
++        const depth = this.RULE_STACK_IDX;
+         try {
+           this.ruleInvocationStateUpdate(shortName, this.subruleIdx);
+           return impl.apply(this, args);
+         } catch (e) {
+           return this.invokeRuleCatch(e, resyncEnabled, recoveryValueFunc) as R;
+         } finally {
+-          this.ruleFinallyStateUpdate();
++          this.ruleFinallyStateUpdate(caller, depth);
+         }
+       };
+     }
+@@ -613,12 +617,16 @@ export class RecognizerEngine {
+     );
+   }
+
+-  ruleFinallyStateUpdate(this: MixedInParser): void {
+-    this.RULE_STACK_IDX--;
++  ruleFinallyStateUpdate(
++    this: MixedInParser,
++    caller: number,
++    depth: number,
++  ): void {
++    this.RULE_STACK_IDX = depth;
+
+     // Keep the root rule index for redundant-input errors after parsing.
+-    if (this.RULE_STACK_IDX >= 0) {
+-      this.currRuleShortName = this.RULE_STACK[this.RULE_STACK_IDX];
++    if (depth >= 0) {
++      this.currRuleShortName = caller;
+     }
+   }
+

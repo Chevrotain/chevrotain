@@ -1,0 +1,16 @@
+diff --git a/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts b/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts
+index 7565390e..ac248334 100644
+--- a/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts
++++ b/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts
+@@ -674,7 +674,10 @@ export class RecognizerEngine {
+     let consumedToken!: IToken;
+     try {
+       const nextToken = this.LA_FAST(1);
+-      if (this.tokenMatcher(nextToken, tokType) === true) {
++      if (
++        nextToken.tokenTypeIdx === tokType.tokenTypeIdx ||
++        this.tokenMatcher(nextToken, tokType) === true
++      ) {
+         this.consumeToken();
+         consumedToken = nextToken;
+       } else {

@@ -1,0 +1,125 @@
+diff --git a/packages/chevrotain/src/parse/parser/traits/looksahead.ts b/packages/chevrotain/src/parse/parser/traits/looksahead.ts
+index d3a03872..b20be69b 100644
+--- a/packages/chevrotain/src/parse/parser/traits/looksahead.ts
++++ b/packages/chevrotain/src/parse/parser/traits/looksahead.ts
+@@ -23,13 +23,13 @@ import { LLkLookaheadStrategy } from "../../grammar/llk_lookahead.js";
+  */
+ export class LooksAhead {
+   maxLookahead: number;
+-  // Each DSL method indexes its own table by rule, then by occurrence.
+-  orCache: Function[][];
+-  optionCache: Function[][];
+-  manyCache: Function[][];
+-  atLeastOneCache: Function[][];
+-  manySepCache: Function[][];
+-  atLeastOneSepCache: Function[][];
++  // Each occurrence occupies one range of rule IDs in the method's table.
++  orCache: Function[];
++  optionCache: Function[];
++  manyCache: Function[];
++  atLeastOneCache: Function[];
++  manySepCache: Function[];
++  atLeastOneSepCache: Function[];
+   dynamicTokensEnabled: boolean;
+   lookaheadStrategy: ILookaheadStrategy;
+ 
+@@ -78,8 +78,8 @@ export class LooksAhead {
+             });
+ 
+             const ruleIdx = this.fullRuleNameToShort[currRule.name];
+-            this.orCache[ruleIdx] ??= [];
+-            this.orCache[ruleIdx][currProd.idx] = laFunc;
++            this.orCache[currProd.idx * this.ruleShortNameIdx + ruleIdx] =
++              laFunc;
+           });
+         });
+ 
+@@ -145,7 +145,7 @@ export class LooksAhead {
+     this: MixedInParser,
+     rule: Rule,
+     prodOccurrence: number,
+-    methodCache: Function[][],
++    methodCache: Function[],
+     prodType: OptionalProductionType,
+     prodMaxLookahead: number | undefined,
+     dslMethodName: string,
+@@ -161,8 +161,7 @@ export class LooksAhead {
+           prodType,
+         });
+         const ruleIdx = this.fullRuleNameToShort[rule.name];
+-        methodCache[ruleIdx] ??= [];
+-        methodCache[ruleIdx][prodOccurrence] = laFunc;
++        methodCache[prodOccurrence * this.ruleShortNameIdx + ruleIdx] = laFunc;
+       },
+     );
+   }
+diff --git a/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts b/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts
+index 7565390e..a118c1b0 100644
+--- a/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts
++++ b/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts
+@@ -326,7 +326,10 @@ export class RecognizerEngine {
+     actionORMethodDef: GrammarAction<OUT> | DSLMethodOpts<OUT>,
+     occurrence: number,
+   ): OUT | undefined {
+-    let lookAheadFunc = this.optionCache[this.currRuleShortName][occurrence];
++    let lookAheadFunc =
++      this.optionCache[
++        occurrence * this.ruleShortNameIdx + this.currRuleShortName
++      ];
+     let action: GrammarAction<OUT>;
+     if (typeof actionORMethodDef !== "function") {
+       action = actionORMethodDef.DEF;
+@@ -354,7 +357,9 @@ export class RecognizerEngine {
+     actionORMethodDef: GrammarAction<OUT> | DSLMethodOptsWithErr<OUT>,
+   ): void {
+     let lookAheadFunc =
+-      this.atLeastOneCache[this.currRuleShortName][prodOccurrence];
++      this.atLeastOneCache[
++        prodOccurrence * this.ruleShortNameIdx + this.currRuleShortName
++      ];
+     let action;
+     if (typeof actionORMethodDef !== "function") {
+       action = actionORMethodDef.DEF;
+@@ -410,7 +415,9 @@ export class RecognizerEngine {
+     const separator = options.SEP;
+ 
+     const firstIterationLookaheadFunc =
+-      this.atLeastOneSepCache[this.currRuleShortName][prodOccurrence];
++      this.atLeastOneSepCache[
++        prodOccurrence * this.ruleShortNameIdx + this.currRuleShortName
++      ];
+ 
+     // 1st iteration
+     if (firstIterationLookaheadFunc.call(this) === true) {
+@@ -462,7 +469,9 @@ export class RecognizerEngine {
+     actionORMethodDef: GrammarAction<OUT> | DSLMethodOpts<OUT>,
+   ): void {
+     let lookaheadFunction =
+-      this.manyCache[this.currRuleShortName][prodOccurrence];
++      this.manyCache[
++        prodOccurrence * this.ruleShortNameIdx + this.currRuleShortName
++      ];
+     let action;
+     if (typeof actionORMethodDef !== "function") {
+       action = actionORMethodDef.DEF;
+@@ -508,7 +517,9 @@ export class RecognizerEngine {
+     const action = options.DEF;
+     const separator = options.SEP;
+     const firstIterationLaFunc =
+-      this.manySepCache[this.currRuleShortName][prodOccurrence];
++      this.manySepCache[
++        prodOccurrence * this.ruleShortNameIdx + this.currRuleShortName
++      ];
+ 
+     // 1st iteration
+     if (firstIterationLaFunc.call(this) === true) {
+@@ -601,7 +612,8 @@ export class RecognizerEngine {
+   ): T {
+     const alts = Array.isArray(altsOrOpts) ? altsOrOpts : altsOrOpts.DEF;
+ 
+-    const laFunc = this.orCache[this.currRuleShortName][occurrence];
++    const laFunc =
++      this.orCache[occurrence * this.ruleShortNameIdx + this.currRuleShortName];
+     const altIdxToTake = laFunc.call(this, alts);
+     if (altIdxToTake !== undefined) {
+       const chosenAlternative: any = alts[altIdxToTake];

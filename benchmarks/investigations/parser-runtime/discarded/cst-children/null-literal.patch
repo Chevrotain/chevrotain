@@ -1,0 +1,13 @@
+diff --git a/packages/chevrotain/src/parse/parser/traits/tree_builder.ts b/packages/chevrotain/src/parse/parser/traits/tree_builder.ts
+index dce962e4..ae9ae568 100644
+--- a/packages/chevrotain/src/parse/parser/traits/tree_builder.ts
++++ b/packages/chevrotain/src/parse/parser/traits/tree_builder.ts
+@@ -151,7 +151,7 @@ export class TreeBuilder {
+   cstInvocationStateUpdate(this: MixedInParser, fullRuleName: string): void {
+     const cstNode: CstNode = {
+       name: fullRuleName,
+-      children: Object.create(null),
++      children: { __proto__: null } as unknown as CstNode["children"],
+     };
+ 
+     this.setInitialNodeLocation(cstNode);

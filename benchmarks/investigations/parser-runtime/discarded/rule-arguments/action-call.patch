@@ -1,0 +1,23 @@
+diff --git a/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts b/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts
+index 7565390e..d449d5c4 100644
+--- a/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts
++++ b/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts
+@@ -218,7 +218,8 @@ export class RecognizerEngine {
+         try {
+           this.ruleInvocationStateUpdate(shortName, this.subruleIdx);
+           this.cstInvocationStateUpdate(ruleName);
+-          impl.apply(this, args);
++          if (args.length === 0) impl.call(this);
++          else impl.apply(this, args);
+           const cst = this.CST_STACK[this.CST_STACK.length - 1];
+           this.cstPostRule(cst);
+           return cst as unknown as R;
+@@ -236,7 +237,7 @@ export class RecognizerEngine {
+       ): R {
+         try {
+           this.ruleInvocationStateUpdate(shortName, this.subruleIdx);
+-          return impl.apply(this, args);
++          return args.length === 0 ? impl.call(this) : impl.apply(this, args);
+         } catch (e) {
+           return this.invokeRuleCatch(e, resyncEnabled, recoveryValueFunc) as R;
+         } finally {

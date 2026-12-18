@@ -1,0 +1,37 @@
+diff --git a/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts b/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts
+index 7565390e..1b4643ae 100644
+--- a/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts
++++ b/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts
+@@ -211,14 +211,11 @@ export class RecognizerEngine {
+     // Micro optimization, only check the condition **once** on rule definition
+     // instead of **every single** rule invocation.
+     if (this.outputCst === true) {
+-      coreRuleFunction = function invokeRuleWithTry(
+-        this: MixedInParser,
+-        ...args: ARGS
+-      ): R {
++      coreRuleFunction = function invokeRuleWithTry(this: MixedInParser): R {
+         try {
+           this.ruleInvocationStateUpdate(shortName, this.subruleIdx);
+           this.cstInvocationStateUpdate(ruleName);
+-          impl.apply(this, args);
++          impl.apply(this, arguments);
+           const cst = this.CST_STACK[this.CST_STACK.length - 1];
+           this.cstPostRule(cst);
+           return cst as unknown as R;
+@@ -230,13 +227,10 @@ export class RecognizerEngine {
+         }
+       };
+     } else {
+-      coreRuleFunction = function invokeRuleWithTryCst(
+-        this: MixedInParser,
+-        ...args: ARGS
+-      ): R {
++      coreRuleFunction = function invokeRuleWithTryCst(this: MixedInParser): R {
+         try {
+           this.ruleInvocationStateUpdate(shortName, this.subruleIdx);
+-          return impl.apply(this, args);
++          return impl.apply(this, arguments);
+         } catch (e) {
+           return this.invokeRuleCatch(e, resyncEnabled, recoveryValueFunc) as R;
+         } finally {

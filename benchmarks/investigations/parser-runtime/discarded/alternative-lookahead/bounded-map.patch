@@ -1,0 +1,111 @@
+diff --git a/packages/chevrotain/src/parse/grammar/lookahead.ts b/packages/chevrotain/src/parse/grammar/lookahead.ts
+index e8ba8f44..7e76cc15 100644
+--- a/packages/chevrotain/src/parse/grammar/lookahead.ts
++++ b/packages/chevrotain/src/parse/grammar/lookahead.ts
+@@ -155,6 +155,24 @@ export function buildLookaheadFuncForOptionalProd(
+
+ export type Alternative = TokenType[][];
+
++// Limit the number of entries that two broad token categories can generate.
++const MAX_LOOKAHEAD_ENTRIES = 512;
++
++function canIndexTokenPairs(alts: LookaheadSequence[]): boolean {
++  let entries = 0;
++  for (const alt of alts) {
++    for (const path of alt) {
++      if (path.length !== 1 && path.length !== 2) return false;
++      const first = path[0].categoryMatches!.length + 1;
++      const second =
++        path.length === 1 ? 1 : path[1].categoryMatches!.length + 1;
++      entries += first * second;
++      if (entries > MAX_LOOKAHEAD_ENTRIES) return false;
++    }
++  }
++  return true;
++}
++
+ export function buildAlternativesLookAheadFunc(
+   alts: LookaheadSequence[],
+   hasPredicates: boolean,
+@@ -245,6 +263,37 @@ export function buildAlternativesLookAheadFunc(
+       const nextToken = this.LA_FAST(1);
+       return choiceToAlt[nextToken.tokenTypeIdx];
+     };
++  } else if (!dynamicTokensEnabled && canIndexTokenPairs(alts)) {
++    const byFirst = new Map<number, number>();
++    const byPair = new Map<number, Map<number, number>>();
++    for (let i = 0; i < numOfAlts; i++) {
++      for (const [first, second] of alts[i]) {
++        for (const id of [first.tokenTypeIdx!, ...first.categoryMatches!]) {
++          // An earlier one-token match takes priority over all later paths.
++          if (byFirst.has(id)) continue;
++          if (second === undefined) {
++            byFirst.set(id, i);
++          } else {
++            let row = byPair.get(id);
++            if (row === undefined) {
++              row = new Map();
++              byPair.set(id, row);
++            }
++            for (const other of [
++              second.tokenTypeIdx!,
++              ...second.categoryMatches!,
++            ]) {
++              if (!row.has(other)) row.set(other, i);
++            }
++          }
++        }
++      }
++    }
++    return function (this: BaseParser): number | undefined {
++      const first = this.LA_FAST(1).tokenTypeIdx;
++      const row = byPair.get(first);
++      return row?.get(this.LA_FAST(2).tokenTypeIdx) ?? byFirst.get(first);
++    };
+   } else {
+     // optimized lookahead without needing to check the predicates at all.
+     // this causes code duplication which is intentional to improve performance.
+diff --git a/packages/chevrotain/test/parse/grammar/lookahead_spec.ts b/packages/chevrotain/test/parse/grammar/lookahead_spec.ts
+index 8448f375..6da58599 100644
+--- a/packages/chevrotain/test/parse/grammar/lookahead_spec.ts
++++ b/packages/chevrotain/test/parse/grammar/lookahead_spec.ts
+@@ -914,6 +914,39 @@ context("lookahead specs", () => {
+         // ).to.equal(0)
+       });
+
++      it("preserves alternative order for pairs, categories and shorter paths", () => {
++        const laFunc = buildAlternativesLookAheadFunc(
++          [[[Alpha, Alpha]], [[ExtendsAlpha]], [[Alpha, Beta]], [[Alpha]]],
++          false,
++          tokenStructuredMatcher,
++          false,
++        );
++        const choose = (...input: TokenType[]) =>
++          laFunc.call(new MockParser(input));
++        expect(choose(ExtendsAlpha, ExtendsAlphaAlpha)).to.equal(0);
++        expect(choose(ExtendsAlpha, Beta)).to.equal(1);
++        expect(choose(Alpha, Beta)).to.equal(2);
++        expect(choose(Alpha)).to.equal(3);
++        expect(choose(Beta)).to.be.undefined;
++      });
++
++      it("matches two broad token categories without a table of all pairs", () => {
++        const category = createToken({ name: "Broad" });
++        const members = Array.from({ length: 24 }, (_, i) =>
++          createToken({ name: `Broad${i}`, categories: category }),
++        );
++        const choose = buildAlternativesLookAheadFunc(
++          [[[category, category]], [[category]]],
++          false,
++          tokenStructuredMatcher,
++          false,
++        );
++        expect(choose.call(new MockParser([members[0], members[23]]))).to.equal(
++          0,
++        );
++        expect(choose.call(new MockParser([members[23], Beta]))).to.equal(1);
++      });
++
+       it("complex alternatives with inheritance - negative", () => {
+         const alternatives = [
+           [[ExtendsAlpha, Beta]], // 0

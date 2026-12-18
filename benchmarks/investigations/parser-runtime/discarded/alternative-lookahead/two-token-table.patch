@@ -1,0 +1,66 @@
+diff --git a/packages/chevrotain/src/parse/grammar/lookahead.ts b/packages/chevrotain/src/parse/grammar/lookahead.ts
+index e8ba8f44..42e892dd 100644
+--- a/packages/chevrotain/src/parse/grammar/lookahead.ts
++++ b/packages/chevrotain/src/parse/grammar/lookahead.ts
+@@ -245,6 +245,34 @@ export function buildAlternativesLookAheadFunc(
+       const nextToken = this.LA_FAST(1);
+       return choiceToAlt[nextToken.tokenTypeIdx];
+     };
++  } else if (
++    !dynamicTokensEnabled &&
++    alts.every((alt) =>
++      alt.every((path) => path.length === 1 || path.length === 2),
++    )
++  ) {
++    const byFirst: Record<number, number> = Object.create(null);
++    const byPair: Record<number, Record<number, number>> = Object.create(null);
++    for (let i = 0; i < numOfAlts; i++) {
++      for (const [first, second] of alts[i]) {
++        for (const id of [first.tokenTypeIdx!, ...first.categoryMatches!]) {
++          // An earlier one-token match takes priority over all later paths.
++          if (byFirst[id] !== undefined) continue;
++          if (second === undefined) {
++            byFirst[id] = i;
++          } else {
++            const row = (byPair[id] ??= Object.create(null));
++            row[second.tokenTypeIdx!] ??= i;
++            for (const other of second.categoryMatches!) row[other] ??= i;
++          }
++        }
++      }
++    }
++    return function (this: BaseParser): number | undefined {
++      const first = this.LA_FAST(1).tokenTypeIdx;
++      const row = byPair[first];
++      return row?.[this.LA_FAST(2).tokenTypeIdx] ?? byFirst[first];
++    };
+   } else {
+     // optimized lookahead without needing to check the predicates at all.
+     // this causes code duplication which is intentional to improve performance.
+diff --git a/packages/chevrotain/test/parse/grammar/lookahead_spec.ts b/packages/chevrotain/test/parse/grammar/lookahead_spec.ts
+index 8448f375..520cc563 100644
+--- a/packages/chevrotain/test/parse/grammar/lookahead_spec.ts
++++ b/packages/chevrotain/test/parse/grammar/lookahead_spec.ts
+@@ -914,6 +914,22 @@ context("lookahead specs", () => {
+         // ).to.equal(0)
+       });
+
++      it("preserves alternative order for pairs, categories and shorter paths", () => {
++        const laFunc = buildAlternativesLookAheadFunc(
++          [[[Alpha, Alpha]], [[ExtendsAlpha]], [[Alpha, Beta]], [[Alpha]]],
++          false,
++          tokenStructuredMatcher,
++          false,
++        );
++        const choose = (...input: TokenType[]) =>
++          laFunc.call(new MockParser(input));
++        expect(choose(ExtendsAlpha, ExtendsAlphaAlpha)).to.equal(0);
++        expect(choose(ExtendsAlpha, Beta)).to.equal(1);
++        expect(choose(Alpha, Beta)).to.equal(2);
++        expect(choose(Alpha)).to.equal(3);
++        expect(choose(Beta)).to.be.undefined;
++      });
++
+       it("complex alternatives with inheritance - negative", () => {
+         const alternatives = [
+           [[ExtendsAlpha, Beta]], // 0

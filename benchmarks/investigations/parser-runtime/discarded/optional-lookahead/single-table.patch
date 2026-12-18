@@ -1,0 +1,49 @@
+diff --git a/packages/chevrotain/src/parse/grammar/lookahead.ts b/packages/chevrotain/src/parse/grammar/lookahead.ts
+index e8ba8f44..b711f111 100644
+--- a/packages/chevrotain/src/parse/grammar/lookahead.ts
++++ b/packages/chevrotain/src/parse/grammar/lookahead.ts
+@@ -295,33 +295,18 @@ export function buildSingleAlternativeLookaheadFunction(
+   if (areAllOneTokenLookahead && !dynamicTokensEnabled) {
+     const singleTokensTypes = alt.flat();
+ 
+-    if (
+-      singleTokensTypes.length === 1 &&
+-      (<any>singleTokensTypes[0]).categoryMatches.length === 0
+-    ) {
+-      const expectedTokenType = singleTokensTypes[0];
+-      const expectedTokenUniqueKey = (<any>expectedTokenType).tokenTypeIdx;
+-
+-      return function (this: BaseParser): boolean {
+-        return this.LA_FAST(1).tokenTypeIdx === expectedTokenUniqueKey;
+-      };
+-    } else {
+-      const choiceToAlt = singleTokensTypes.reduce(
+-        (result, currTokType, idx) => {
+-          result[currTokType.tokenTypeIdx!] = true;
+-          currTokType.categoryMatches!.forEach((currExtendingType) => {
+-            result[currExtendingType] = true;
+-          });
+-          return result;
+-        },
+-        [] as boolean[],
+-      );
++    const choiceToAlt = singleTokensTypes.reduce((result, currTokType, idx) => {
++      result[currTokType.tokenTypeIdx!] = true;
++      currTokType.categoryMatches!.forEach((currExtendingType) => {
++        result[currExtendingType] = true;
++      });
++      return result;
++    }, [] as boolean[]);
+ 
+-      return function (this: BaseParser): boolean {
+-        const nextToken = this.LA_FAST(1);
+-        return choiceToAlt[nextToken.tokenTypeIdx] === true;
+-      };
+-    }
++    return function (this: BaseParser): boolean {
++      const nextToken = this.LA_FAST(1);
++      return choiceToAlt[nextToken.tokenTypeIdx] === true;
++    };
+   } else {
+     return function (this: BaseParser): boolean {
+       nextPath: for (let j = 0; j < numOfPaths; j++) {

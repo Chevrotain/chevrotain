@@ -1,0 +1,16 @@
+diff --git a/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts b/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts
+index 7565390e..3e128470 100644
+--- a/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts
++++ b/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts
+@@ -628,6 +628,11 @@ export class RecognizerEngine {
+     idx: number,
+     options?: SubruleMethodOpts<ARGS>,
+   ): R {
++    // Only a CST parser can attach a partial child after an error.
++    if (!this.outputCst && options === undefined) {
++      this.subruleIdx = idx;
++      return ruleToCall.coreRule.call(this);
++    }
+     let ruleResult;
+     try {
+       const args = options !== undefined ? options.ARGS : undefined;

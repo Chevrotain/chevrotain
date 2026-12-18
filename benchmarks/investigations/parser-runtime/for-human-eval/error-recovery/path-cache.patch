@@ -1,0 +1,60 @@
+diff --git a/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts b/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts
+index 7565390e..dda483ae 100644
+--- a/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts
++++ b/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts
+@@ -37,7 +37,7 @@ import {
+   IParserState,
+   TokenMatcher,
+ } from "../parser.js";
+-import { IN_RULE_RECOVERY_EXCEPTION } from "./recoverable.js";
++import { IN_RULE_RECOVERY_EXCEPTION, REPAIR_FOLLOWS } from "./recoverable.js";
+ import { EOF } from "../../../scan/tokens_public.js";
+ import { MixedInParser } from "./parser_traits.js";
+ import {
+@@ -812,6 +812,7 @@ export class RecognizerEngine {
+     this.currRuleShortName = -1;
+     this.isBackTrackingStack = [];
+     this.errors = [];
++    this[REPAIR_FOLLOWS]?.clear();
+     // Reset the shared depth index but keep arrays allocated to avoid re-allocation.
+     // Stale number values in unused slots are harmless.
+     this.RULE_STACK_IDX = -1;
+diff --git a/packages/chevrotain/src/parse/parser/traits/recoverable.ts b/packages/chevrotain/src/parse/parser/traits/recoverable.ts
+index c2ae7ea4..29ec2173 100644
+--- a/packages/chevrotain/src/parse/parser/traits/recoverable.ts
++++ b/packages/chevrotain/src/parse/parser/traits/recoverable.ts
+@@ -21,6 +21,7 @@ import { MixedInParser } from "./parser_traits.js";
+ import { DEFAULT_PARSER_CONFIG } from "../parser.js";
+ 
+ export const EOF_FOLLOW_KEY: any = {};
++export const REPAIR_FOLLOWS = Symbol("repairFollows");
+ 
+ export interface IFollowKey {
+   ruleName: string;
+@@ -47,6 +48,7 @@ export class Recoverable {
+   firstAfterAtLeastOneCache: IFirstAfterRepetition[][];
+   firstAfterAtLeastOneSepCache: IFirstAfterRepetition[][];
+   resyncFollows: Record<string, TokenType[]>;
++  [REPAIR_FOLLOWS]?: Map<string, TokenType[]>;
+ 
+   initRecoverable(config: IParserConfig) {
+     this.firstAfterManyCache = [];
+@@ -212,7 +214,18 @@ export class Recoverable {
+     tokIdxInRule: number,
+   ): TokenType[] {
+     const grammarPath = this.getCurrentGrammarPath(tokType, tokIdxInRule);
++    const cache = (this[REPAIR_FOLLOWS] ??= new Map());
++    const key = JSON.stringify([
++      grammarPath.ruleStack,
++      grammarPath.occurrenceStack,
++      tokType.name,
++      tokIdxInRule,
++    ]);
++    const saved = cache.get(key);
++    if (saved !== undefined) return saved;
+     const follows = this.getNextPossibleTokenTypes(grammarPath);
++    // Limit retained paths even for deeply recursive inputs.
++    if (cache.size < 32) cache.set(key, follows);
+     return follows;
+   }
+ 

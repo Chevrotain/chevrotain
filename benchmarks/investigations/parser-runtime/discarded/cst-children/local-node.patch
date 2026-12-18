@@ -1,0 +1,36 @@
+diff --git a/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts b/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts
+index 7565390e..0fef6f4e 100644
+--- a/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts
++++ b/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts
+@@ -217,9 +217,8 @@ export class RecognizerEngine {
+       ): R {
+         try {
+           this.ruleInvocationStateUpdate(shortName, this.subruleIdx);
+-          this.cstInvocationStateUpdate(ruleName);
++          const cst = this.cstInvocationStateUpdate(ruleName);
+           impl.apply(this, args);
+-          const cst = this.CST_STACK[this.CST_STACK.length - 1];
+           this.cstPostRule(cst);
+           return cst as unknown as R;
+         } catch (e) {
+diff --git a/packages/chevrotain/src/parse/parser/traits/tree_builder.ts b/packages/chevrotain/src/parse/parser/traits/tree_builder.ts
+index dce962e4..31071a58 100644
+--- a/packages/chevrotain/src/parse/parser/traits/tree_builder.ts
++++ b/packages/chevrotain/src/parse/parser/traits/tree_builder.ts
+@@ -148,7 +148,7 @@ export class TreeBuilder {
+     };
+   }
+
+-  cstInvocationStateUpdate(this: MixedInParser, fullRuleName: string): void {
++  cstInvocationStateUpdate(this: MixedInParser, fullRuleName: string): CstNode {
+     const cstNode: CstNode = {
+       name: fullRuleName,
+       children: Object.create(null),
+@@ -156,6 +156,7 @@ export class TreeBuilder {
+
+     this.setInitialNodeLocation(cstNode);
+     this.CST_STACK.push(cstNode);
++    return cstNode;
+   }
+
+   cstFinallyStateUpdate(this: MixedInParser): void {

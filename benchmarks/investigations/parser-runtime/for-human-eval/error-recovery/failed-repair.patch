@@ -1,0 +1,78 @@
+diff --git a/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts b/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts
+index 7565390e..57fad60e 100644
+--- a/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts
++++ b/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts
+@@ -37,7 +37,6 @@ import {
+   IParserState,
+   TokenMatcher,
+ } from "../parser.js";
+-import { IN_RULE_RECOVERY_EXCEPTION } from "./recoverable.js";
+ import { EOF } from "../../../scan/tokens_public.js";
+ import { MixedInParser } from "./parser_traits.js";
+ import {
+@@ -734,21 +733,14 @@ export class RecognizerEngine {
+       eFromConsumption.name === "MismatchedTokenException" &&
+       !this.isBackTracking()
+     ) {
+-      const follows = this.getFollowsForInRuleRecovery(<any>tokType, idx);
+-      try {
+-        return this.tryInRuleRecovery(<any>tokType, follows);
+-      } catch (eFromInRuleRecovery) {
+-        if (eFromInRuleRecovery.name === IN_RULE_RECOVERY_EXCEPTION) {
+-          // failed in RuleRecovery.
+-          // throw the original error in order to trigger reSync error recovery
+-          throw eFromConsumption;
+-        } else {
+-          throw eFromInRuleRecovery;
+-        }
++      const follows = this.getFollowsForInRuleRecovery(tokType, idx);
++      const token = this.tryInRuleRecovery(tokType, follows);
++      if (token !== undefined) {
++        return token;
+       }
+-    } else {
+-      throw eFromConsumption;
+     }
++    // The caller needs the original mismatch for resynchronization.
++    throw eFromConsumption;
+   }
+ 
+   saveRecogState(this: MixedInParser): IParserState {
+diff --git a/packages/chevrotain/src/parse/parser/traits/recoverable.ts b/packages/chevrotain/src/parse/parser/traits/recoverable.ts
+index c2ae7ea4..4b15ae40 100644
+--- a/packages/chevrotain/src/parse/parser/traits/recoverable.ts
++++ b/packages/chevrotain/src/parse/parser/traits/recoverable.ts
+@@ -28,15 +28,6 @@ export interface IFollowKey {
+   inRule: string;
+ }
+ 
+-export const IN_RULE_RECOVERY_EXCEPTION = "InRuleRecoveryException";
+-
+-export class InRuleRecoveryException extends Error {
+-  constructor(message: string) {
+-    super(message);
+-    this.name = IN_RULE_RECOVERY_EXCEPTION;
+-  }
+-}
+-
+ /**
+  * This trait is responsible for the error recovery and fault tolerant logic
+  */
+@@ -220,7 +211,7 @@ export class Recoverable {
+     this: MixedInParser,
+     expectedTokType: TokenType,
+     follows: TokenType[],
+-  ): IToken {
++  ): IToken | undefined {
+     if (this.canRecoverWithSingleTokenInsertion(expectedTokType, follows)) {
+       const tokToInsert = this.getTokenToInsert(expectedTokType);
+       return tokToInsert;
+@@ -232,7 +223,7 @@ export class Recoverable {
+       return nextTok;
+     }
+ 
+-    throw new InRuleRecoveryException("sad sad panda");
++    return undefined;
+   }
+ 
+   canPerformInRuleRecovery(

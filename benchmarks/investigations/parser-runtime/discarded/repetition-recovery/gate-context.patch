@@ -1,0 +1,28 @@
+diff --git a/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts b/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts
+index 7565390e..2428a30c 100644
+--- a/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts
++++ b/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts
+@@ -361,9 +361,10 @@ export class RecognizerEngine {
+       const predicate = actionORMethodDef.GATE;
+       // predicate present
+       if (predicate !== undefined) {
++        const parser = this;
+         const orgLookaheadFunction = lookAheadFunc;
+         lookAheadFunc = () => {
+-          return predicate.call(this) && orgLookaheadFunction.call(this);
++          return predicate.call(parser) && orgLookaheadFunction.call(parser);
+         };
+       }
+     } else {
+@@ -469,9 +470,10 @@ export class RecognizerEngine {
+       const predicate = actionORMethodDef.GATE;
+       // predicate present
+       if (predicate !== undefined) {
++        const parser = this;
+         const orgLookaheadFunction = lookaheadFunction;
+         lookaheadFunction = () => {
+-          return predicate.call(this) && orgLookaheadFunction.call(this);
++          return predicate.call(parser) && orgLookaheadFunction.call(parser);
+         };
+       }
+     } else {

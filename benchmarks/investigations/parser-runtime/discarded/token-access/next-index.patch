@@ -1,0 +1,54 @@
+diff --git a/packages/chevrotain/src/parse/parser/traits/lexer_adapter.ts b/packages/chevrotain/src/parse/parser/traits/lexer_adapter.ts
+index b11a652f..b031f597 100644
+--- a/packages/chevrotain/src/parse/parser/traits/lexer_adapter.ts
++++ b/packages/chevrotain/src/parse/parser/traits/lexer_adapter.ts
+@@ -2,6 +2,8 @@ import { END_OF_FILE } from "../parser.js";
+ import { IToken } from "@chevrotain/types";
+ import { MixedInParser } from "./parser_traits.js";
+ 
++const NEXT_INDEX = Symbol("nextIndex");
++
+ /**
+  * Trait responsible abstracting over the interaction with Lexer output (Token vector).
+  *
+@@ -12,7 +14,15 @@ import { MixedInParser } from "./parser_traits.js";
+ export class LexerAdapter {
+   tokVector: IToken[];
+   tokVectorLength: number;
+-  currIdx: number;
++  [NEXT_INDEX]: number;
++
++  get currIdx(): number {
++    return this[NEXT_INDEX] - 1;
++  }
++
++  set currIdx(value: number) {
++    this[NEXT_INDEX] = value + 1;
++  }
+ 
+   initLexerAdapter() {
+     this.tokVector = [];
+@@ -56,12 +66,12 @@ export class LexerAdapter {
+   // note that token beyond the end of the token vector EOF Token will still be returned
+   // due to using sentinels at the end of the token vector. (for K=max lookahead)
+   LA_FAST(this: MixedInParser, howMuch: number): IToken {
+-    const soughtIdx = this.currIdx + howMuch;
++    const soughtIdx = this[NEXT_INDEX] + (howMuch - 1);
+     return this.tokVector[soughtIdx];
+   }
+ 
+   LA(this: MixedInParser, howMuch: number): IToken {
+-    const soughtIdx = this.currIdx + howMuch;
++    const soughtIdx = this[NEXT_INDEX] + (howMuch - 1);
+     if (soughtIdx < 0 || this.tokVectorLength <= soughtIdx) {
+       return END_OF_FILE;
+     } else {
+@@ -70,7 +80,7 @@ export class LexerAdapter {
+   }
+ 
+   consumeToken(this: MixedInParser) {
+-    this.currIdx++;
++    this[NEXT_INDEX]++;
+   }
+ 
+   exportLexerState(this: MixedInParser): number {

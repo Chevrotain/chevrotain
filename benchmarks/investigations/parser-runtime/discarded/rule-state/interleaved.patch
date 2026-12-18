@@ -1,0 +1,184 @@
+diff --git a/packages/chevrotain/src/parse/parser/traits/error_handler.ts b/packages/chevrotain/src/parse/parser/traits/error_handler.ts
+index ea10a77f..333a25f4 100644
+--- a/packages/chevrotain/src/parse/parser/traits/error_handler.ts
++++ b/packages/chevrotain/src/parse/parser/traits/error_handler.ts
+@@ -15,6 +15,7 @@ import {
+   PROD_TYPE,
+ } from "../../grammar/lookahead.js";
+ import { MixedInParser } from "./parser_traits.js";
++import { occurrenceStack } from "./recoverable.js";
+ import { DEFAULT_PARSER_CONFIG } from "../parser.js";
+ 
+ /**
+@@ -43,10 +44,7 @@ export class ErrorHandler {
+     if (isRecognitionException(error)) {
+       error.context = {
+         ruleStack: this.getHumanReadableRuleStack(),
+-        ruleOccurrenceStack: this.RULE_OCCURRENCE_STACK.slice(
+-          0,
+-          this.RULE_STACK_IDX + 1,
+-        ),
++        ruleOccurrenceStack: occurrenceStack(this),
+       };
+       this._errors.push(error);
+       return error;
+diff --git a/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts b/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts
+index 7565390e..e651433d 100644
+--- a/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts
++++ b/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts
+@@ -56,11 +56,8 @@ import { ParserMethodInternal } from "../types.js";
+ export class RecognizerEngine {
+   isBackTrackingStack: boolean[];
+   className: string;
++  // Each depth uses adjacent slots for the rule ID and its occurrence.
+   RULE_STACK: number[];
+-  RULE_OCCURRENCE_STACK: number[];
+-  // Shared depth index for the pre-allocated state stacks.
+-  // Using index-based access (arr[++idx] = val / idx--) instead of push/pop
+-  // avoids method-call overhead on every rule entry/exit.
+   RULE_STACK_IDX: number;
+   definedRulesNames: string[];
+   tokensMap: { [fqn: string]: TokenType };
+@@ -92,7 +89,6 @@ export class RecognizerEngine {
+     this.isBackTrackingStack = [];
+     this.RULE_STACK = [];
+     this.RULE_STACK_IDX = -1;
+-    this.RULE_OCCURRENCE_STACK = [];
+     this.gastProductionsCache = {};
+ 
+     if (Object.hasOwn(config, "serializedGrammar")) {
+@@ -618,7 +614,7 @@ export class RecognizerEngine {
+ 
+     // Keep the root rule index for redundant-input errors after parsing.
+     if (this.RULE_STACK_IDX >= 0) {
+-      this.currRuleShortName = this.RULE_STACK[this.RULE_STACK_IDX];
++      this.currRuleShortName = this.RULE_STACK[2 * this.RULE_STACK_IDX];
+     }
+   }
+ 
+@@ -755,7 +751,10 @@ export class RecognizerEngine {
+     // errors is a getter which will clone the errors array
+     const savedErrors = this.errors;
+     // Slice only the active portion of the pre-allocated stack
+-    const savedRuleStack = this.RULE_STACK.slice(0, this.RULE_STACK_IDX + 1);
++    const savedRuleStack = this.RULE_STACK.slice(
++      0,
++      2 * (this.RULE_STACK_IDX + 1),
++    );
+     return {
+       errors: savedErrors,
+       lexerState: this.exportLexerState(),
+@@ -772,9 +771,9 @@ export class RecognizerEngine {
+     for (let i = 0; i < saved.length; i++) {
+       this.RULE_STACK[i] = saved[i];
+     }
+-    this.RULE_STACK_IDX = saved.length - 1;
++    this.RULE_STACK_IDX = saved.length / 2 - 1;
+     if (this.RULE_STACK_IDX >= 0) {
+-      this.currRuleShortName = this.RULE_STACK[this.RULE_STACK_IDX];
++      this.currRuleShortName = this.RULE_STACK[2 * this.RULE_STACK_IDX];
+     }
+   }
+ 
+@@ -783,9 +782,9 @@ export class RecognizerEngine {
+     shortName: number,
+     idxInCallingRule: number,
+   ): void {
+-    const depth = ++this.RULE_STACK_IDX;
+-    this.RULE_OCCURRENCE_STACK[depth] = idxInCallingRule;
+-    this.RULE_STACK[depth] = shortName;
++    const slot = 2 * ++this.RULE_STACK_IDX;
++    this.RULE_STACK[slot] = shortName;
++    this.RULE_STACK[slot + 1] = idxInCallingRule;
+     this.currRuleShortName = shortName;
+   }
+ 
+@@ -812,7 +811,7 @@ export class RecognizerEngine {
+     this.currRuleShortName = -1;
+     this.isBackTrackingStack = [];
+     this.errors = [];
+-    // Reset the shared depth index but keep arrays allocated to avoid re-allocation.
++    // Reuse the stack across inputs.
+     // Stale number values in unused slots are harmless.
+     this.RULE_STACK_IDX = -1;
+     // TODO: extract a specific reset for TreeBuilder trait
+diff --git a/packages/chevrotain/src/parse/parser/traits/recoverable.ts b/packages/chevrotain/src/parse/parser/traits/recoverable.ts
+index c2ae7ea4..dfcb4571 100644
+--- a/packages/chevrotain/src/parse/parser/traits/recoverable.ts
++++ b/packages/chevrotain/src/parse/parser/traits/recoverable.ts
+@@ -22,6 +22,14 @@ import { DEFAULT_PARSER_CONFIG } from "../parser.js";
+ 
+ export const EOF_FOLLOW_KEY: any = {};
+ 
++export function occurrenceStack(parser: MixedInParser): number[] {
++  const result: number[] = [];
++  for (let i = 0; i <= parser.RULE_STACK_IDX; i++) {
++    result.push(parser.RULE_STACK[2 * i + 1]);
++  }
++  return result;
++}
++
+ export interface IFollowKey {
+   ruleName: string;
+   idxInCallingRule: number;
+@@ -331,7 +339,6 @@ export class Recoverable {
+ 
+   buildFullFollowKeyStack(this: MixedInParser): IFollowKey[] {
+     const explicitRuleStack = this.RULE_STACK;
+-    const explicitOccurrenceStack = this.RULE_OCCURRENCE_STACK;
+     const len = this.RULE_STACK_IDX + 1;
+ 
+     const result: IFollowKey[] = new Array(len);
+@@ -340,9 +347,11 @@ export class Recoverable {
+         result[idx] = EOF_FOLLOW_KEY;
+       } else {
+         result[idx] = {
+-          ruleName: this.shortRuleNameToFullName(explicitRuleStack[idx]),
+-          idxInCallingRule: explicitOccurrenceStack[idx],
+-          inRule: this.shortRuleNameToFullName(explicitRuleStack[idx - 1]),
++          ruleName: this.shortRuleNameToFullName(explicitRuleStack[2 * idx]),
++          idxInCallingRule: explicitRuleStack[2 * idx + 1],
++          inRule: this.shortRuleNameToFullName(
++            explicitRuleStack[2 * (idx - 1)],
++          ),
+         };
+       }
+     }
+@@ -414,10 +423,7 @@ export class Recoverable {
+     tokIdxInRule: number,
+   ): ITokenGrammarPath {
+     const pathRuleStack: string[] = this.getHumanReadableRuleStack();
+-    const pathOccurrenceStack: number[] = this.RULE_OCCURRENCE_STACK.slice(
+-      0,
+-      this.RULE_STACK_IDX + 1,
+-    );
++    const pathOccurrenceStack = occurrenceStack(this);
+     const grammarPath: any = {
+       ruleStack: pathRuleStack,
+       occurrenceStack: pathOccurrenceStack,
+@@ -431,7 +437,7 @@ export class Recoverable {
+     const len = this.RULE_STACK_IDX + 1;
+     const result: string[] = new Array(len);
+     for (let i = 0; i < len; i++) {
+-      result[i] = this.shortRuleNameToFullName(this.RULE_STACK[i]);
++      result[i] = this.shortRuleNameToFullName(this.RULE_STACK[2 * i]);
+     }
+     return result;
+   }
+diff --git a/packages/chevrotain/src/parse/parser/traits/tree_builder.ts b/packages/chevrotain/src/parse/parser/traits/tree_builder.ts
+index dce962e4..5a25c458 100644
+--- a/packages/chevrotain/src/parse/parser/traits/tree_builder.ts
++++ b/packages/chevrotain/src/parse/parser/traits/tree_builder.ts
+@@ -272,10 +272,10 @@ export class TreeBuilder {
+   }
+ 
+   getPreviousExplicitRuleShortName(this: MixedInParser): number {
+-    return this.RULE_STACK[this.RULE_STACK_IDX - 1];
++    return this.RULE_STACK[2 * (this.RULE_STACK_IDX - 1)];
+   }
+ 
+   getLastExplicitRuleOccurrenceIndex(this: MixedInParser): number {
+-    return this.RULE_OCCURRENCE_STACK[this.RULE_STACK_IDX];
++    return this.RULE_STACK[2 * this.RULE_STACK_IDX + 1];
+   }
+ }

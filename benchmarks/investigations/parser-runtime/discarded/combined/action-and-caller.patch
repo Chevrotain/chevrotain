@@ -1,0 +1,136 @@
+diff --git a/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts b/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts
+index 7565390e..deb3a906 100644
+--- a/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts
++++ b/packages/chevrotain/src/parse/parser/traits/recognizer_engine.ts
+@@ -215,6 +215,7 @@ export class RecognizerEngine {
+         this: MixedInParser,
+         ...args: ARGS
+       ): R {
++        const caller = this.currRuleShortName;
+         try {
+           this.ruleInvocationStateUpdate(shortName, this.subruleIdx);
+           this.cstInvocationStateUpdate(ruleName);
+@@ -225,7 +226,7 @@ export class RecognizerEngine {
+         } catch (e) {
+           return this.invokeRuleCatch(e, resyncEnabled, recoveryValueFunc) as R;
+         } finally {
+-          this.ruleFinallyStateUpdate();
++          this.ruleFinallyStateUpdate(caller);
+           this.cstFinallyStateUpdate();
+         }
+       };
+@@ -234,13 +235,14 @@ export class RecognizerEngine {
+         this: MixedInParser,
+         ...args: ARGS
+       ): R {
++        const caller = this.currRuleShortName;
+         try {
+           this.ruleInvocationStateUpdate(shortName, this.subruleIdx);
+           return impl.apply(this, args);
+         } catch (e) {
+           return this.invokeRuleCatch(e, resyncEnabled, recoveryValueFunc) as R;
+         } finally {
+-          this.ruleFinallyStateUpdate();
++          this.ruleFinallyStateUpdate(caller);
+         }
+       };
+     }
+@@ -260,7 +262,12 @@ export class RecognizerEngine {
+
+     const wrappedGrammarRule: ParserMethodInternal<ARGS, R> = Object.assign(
+       rootRuleFunction as any,
+-      { ruleName, originalGrammarAction: impl, coreRule: coreRuleFunction },
++      {
++        ruleName,
++        shortName,
++        originalGrammarAction: impl,
++        coreRule: coreRuleFunction,
++      },
+     );
+
+     return wrappedGrammarRule;
+@@ -613,12 +620,12 @@ export class RecognizerEngine {
+     );
+   }
+
+-  ruleFinallyStateUpdate(this: MixedInParser): void {
++  ruleFinallyStateUpdate(this: MixedInParser, caller: number): void {
+     this.RULE_STACK_IDX--;
+
+     // Keep the root rule index for redundant-input errors after parsing.
+     if (this.RULE_STACK_IDX >= 0) {
+-      this.currRuleShortName = this.RULE_STACK[this.RULE_STACK_IDX];
++      this.currRuleShortName = caller;
+     }
+   }
+
+@@ -628,6 +635,22 @@ export class RecognizerEngine {
+     idx: number,
+     options?: SubruleMethodOpts<ARGS>,
+   ): R {
++    // Without recovery, only the root rule handles recognition errors.
++    if (
++      !this.outputCst &&
++      !this.recoveryEnabled &&
++      options === undefined &&
++      this.RULE_STACK_IDX >= 0
++    ) {
++      this.subruleIdx = idx;
++      const caller = this.currRuleShortName;
++      this.ruleInvocationStateUpdate(ruleToCall.shortName, idx);
++      try {
++        return ruleToCall.originalGrammarAction.call(this);
++      } finally {
++        this.ruleFinallyStateUpdate(caller);
++      }
++    }
+     let ruleResult;
+     try {
+       const args = options !== undefined ? options.ARGS : undefined;
+diff --git a/packages/chevrotain/src/parse/parser/types.ts b/packages/chevrotain/src/parse/parser/types.ts
+index edf5fac7..a04c0235 100644
+--- a/packages/chevrotain/src/parse/parser/types.ts
++++ b/packages/chevrotain/src/parse/parser/types.ts
+@@ -10,6 +10,7 @@ export type ParserMethodInternal<ARGS extends unknown[], R> = ParserMethod<
+   R
+ > & {
+   ruleName: string;
++  shortName: number;
+   originalGrammarAction: Function;
+   /**
+    * The core rule function that bypasses root-level hooks (onBeforeParse/onAfterParse).
+diff --git a/packages/chevrotain/test/parse/recognizer_spec.ts b/packages/chevrotain/test/parse/recognizer_spec.ts
+index 811ce59d..1690ef95 100644
+--- a/packages/chevrotain/test/parse/recognizer_spec.ts
++++ b/packages/chevrotain/test/parse/recognizer_spec.ts
+@@ -92,6 +92,30 @@ function defineRecognizerSpecs(
+         expect(result).to.equal("12345");
+       });
+
++      it("keeps the error context of a nested subrule and resets the stack", () => {
++        class NestedParser extends EmbeddedActionsParser {
++          top = this.RULE("top", () => this.SUBRULE2(this.middle));
++          middle = this.RULE("middle", () => this.SUBRULE3(this.leaf));
++          leaf = this.RULE("leaf", () => this.CONSUME(IntTok));
++          constructor() {
++            super(ALL_TOKENS);
++            this.performSelfAnalysis();
++          }
++        }
++        const parser = new NestedParser();
++        parser.input = [createTokenInstance(MinusTok)];
++        parser.top();
++        expect(parser.errors).to.have.length(1);
++        expect(parser.errors[0].context).to.deep.equal({
++          ruleStack: ["top", "middle", "leaf"],
++          ruleOccurrenceStack: [0, 2, 3],
++        });
++        const value = createTokenInstance(IntTok);
++        parser.input = [value];
++        expect(parser.top()).to.equal(value);
++        expect(parser.errors).to.be.empty;
++      });
++
+       it("provides a production SUBRULE1-5 that can accept arguments from its caller", () => {
+         class SubRuleArgsParser extends EmbeddedActionsParser {
+           private numbers = "";
