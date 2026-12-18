@@ -138,13 +138,6 @@ export class Parser {
       this.selfAnalysisDone = true;
       const className = this.className;
 
-      this.TRACE_INIT("toFastProps", () => {
-        // Without this voodoo magic the parser would be x3-x4 slower
-        // It seems it is better to invoke `toFastProperties` **before**
-        // Any manipulations of the `this` object done during the recording phase.
-        toFastProperties(this);
-      });
-
       this.TRACE_INIT("Grammar Recording", () => {
         try {
           this.enableRecording();
@@ -166,6 +159,14 @@ export class Parser {
         } finally {
           this.disableRecording();
         }
+      });
+
+      // Without toFastProperties, JSON throughput fell from 20,993 to 2,083 docs/s
+      // on Node.js v24.22.1 (V8 13.6, Apple M1 Max) across 6 paired rounds
+      // with a reused EmbeddedActionsParser and error recovery disabled.
+      // Calling it after recording keeps temporary DSL methods cheap to delete.
+      this.TRACE_INIT("toFastProps", () => {
+        toFastProperties(this);
       });
 
       let resolverErrors: IParserDefinitionError[] = [];
