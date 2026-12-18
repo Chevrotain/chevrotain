@@ -4,16 +4,18 @@
 
 **[Faster cold parser initialization](https://github.com/Chevrotain/chevrotain/pull/2209)**
 
-Chevrotain now optimizes parser properties after grammar recording.
+- Chevrotain now optimizes parser properties after grammar recording.
+- With `recoveryEnabled: true`, the parser computes recovery sets only on the first request and reuses them for subsequent errors.
 
-The table shows cold initialization times for each grammar.
+The table shows median cold initialization times (13.4.0 → 13.5.0) and the combined time reduction.
 
-| Grammar      | Median time (13.4.0 → 13.5.0) | Time reduction |
-| ------------ | ----------------------------: | -------------: |
-| JSON         |                4.64 → 3.50 ms |          24.7% |
-| CSS          |                7.92 → 6.70 ms |          15.5% |
-| ECMAScript 5 |              13.89 → 12.07 ms |          13.2% |
+| Grammar      |             Recovery off |              Recovery on |
+| ------------ | -----------------------: | -----------------------: |
+| JSON         |   4.79 → 3.73 ms (22.1%) |   4.96 → 3.75 ms (26.2%) |
+| CSS          |   8.47 → 7.04 ms (16.3%) |   8.98 → 7.00 ms (22.8%) |
+| ECMAScript 5 | 14.35 → 12.75 ms (12.9%) | 15.76 → 12.62 ms (19.5%) |
 
+- The table uses `EmbeddedActionsParser` measurements. `CstParser` showed similar improvements.
 - Each percentage is the median of the time reductions across 24 paired rounds.
 - The benchmark measured only the first parser construction in each fresh Node.js v24.22.1 process on an Apple M1 Max.
 - The benchmark excluded Node.js startup and module loading.
