@@ -47,7 +47,10 @@ describe("Chevrotain's Init Performance Tracing", () => {
 
     expect(consoleLogSpy).to.have.been.called;
     expect(consoleLogSpy.args[0][0]).to.include("--> <performSelfAnalysis>");
-    expect(consoleLogSpy.args[1][0]).to.include("\t--> <toFastProps>");
+    expect(consoleLogSpy.args[1][0]).to.include("\t--> <Grammar Recording>");
+    expect(consoleLogSpy.args.map(([line]) => line)).to.include(
+      "\t--> <toFastProps>",
+    );
   });
 
   it("Will trace one level with traceInitPerf = 1", () => {

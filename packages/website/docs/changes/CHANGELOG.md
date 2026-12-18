@@ -1,3 +1,23 @@
+## X.Y.Z (INSERT_DATE_HERE)
+
+#### Performance
+
+**[Faster cold parser initialization](https://github.com/Chevrotain/chevrotain/pull/2209)**
+
+Chevrotain now optimizes parser properties after grammar recording.
+
+The table shows cold initialization times for each grammar.
+
+| Grammar      | Median time (13.4.0 → 13.5.0) | Time reduction |
+| ------------ | ----------------------------: | -------------: |
+| JSON         |                4.64 → 3.50 ms |          24.7% |
+| CSS          |                7.92 → 6.70 ms |          15.5% |
+| ECMAScript 5 |              13.89 → 12.07 ms |          13.2% |
+
+- Each percentage is the median of the time reductions across 24 paired rounds.
+- The benchmark measured only the first parser construction in each fresh Node.js v24.22.1 process on an Apple M1 Max.
+- The benchmark excluded Node.js startup and module loading.
+
 ## 13.4.0 (12-17-2026)
 
 #### Performance
