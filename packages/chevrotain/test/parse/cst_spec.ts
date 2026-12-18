@@ -1,5 +1,8 @@
 import { createToken } from "../../src/scan/tokens_public.js";
-import { CstParser } from "../../src/parse/parser/traits/parser_traits.js";
+import {
+  CstParser,
+  MixedInParser,
+} from "../../src/parse/parser/traits/parser_traits.js";
 import { tokenStructuredMatcher as tokenStructuredMatcherStrict } from "../../src/scan/tokens.js";
 import { createRegularToken } from "../utils/matchers.js";
 import {
@@ -833,9 +836,19 @@ function defineTestSuite(recoveryMode: boolean) {
           }
         }
 
+        const parser = new CstRecoveryParserReSync(
+          createTokenVector([A, B, C, D]),
+        );
+        parser.root();
+        expect(parser.errors).to.be.empty;
+        const caches = parser as unknown as MixedInParser;
+        expect(caches.resyncFollows).to.be.undefined;
+
         const input = createTokenVector([A, E, E, C, D]);
-        const parser = new CstRecoveryParserReSync(input);
+        parser.input = input;
         const cst = parser.root();
+        const follows = caches.resyncFollows;
+        expect(follows).to.be.an("object");
         expect(parser.errors).to.have.lengthOf(1);
         expect(parser.errors[0].message).to.include(
           "Expecting token of type --> B <--",
@@ -863,6 +876,11 @@ function defineTestSuite(recoveryMode: boolean) {
         expect(second.children).to.have.keys("C", "D");
         expect(tokenStructuredMatcher(second.children.C[0], C)).to.be.true;
         expect(tokenStructuredMatcher(second.children.D[0], D)).to.be.true;
+
+        parser.input = input;
+        parser.root();
+        expect(parser.errors).to.have.lengthOf(1);
+        expect(caches.resyncFollows).to.equal(follows);
       });
 
       it("re-sync recovery nested", () => {

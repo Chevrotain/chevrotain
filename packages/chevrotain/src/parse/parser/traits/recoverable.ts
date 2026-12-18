@@ -3,6 +3,7 @@ import {
   EOF,
   tokenMatcher,
 } from "../../../scan/tokens_public.js";
+import { computeAllProdsFollows } from "../../grammar/follow.js";
 import {
   AbstractNextTerminalAfterProductionWalker,
   IFirstAfterRepetition,
@@ -46,14 +47,14 @@ export class Recoverable {
   firstAfterManySepCache: IFirstAfterRepetition[][];
   firstAfterAtLeastOneCache: IFirstAfterRepetition[][];
   firstAfterAtLeastOneSepCache: IFirstAfterRepetition[][];
-  resyncFollows: Record<string, TokenType[]>;
+  resyncFollows: Record<string, TokenType[]> | undefined;
 
   initRecoverable(config: IParserConfig) {
     this.firstAfterManyCache = [];
     this.firstAfterManySepCache = [];
     this.firstAfterAtLeastOneCache = [];
     this.firstAfterAtLeastOneSepCache = [];
-    this.resyncFollows = {};
+    this.resyncFollows = undefined;
 
     this.recoveryEnabled = Object.hasOwn(config, "recoveryEnabled")
       ? (config.recoveryEnabled as boolean) // assumes end user provides the correct config value/type
@@ -364,6 +365,9 @@ export class Recoverable {
       return [EOF];
     }
 
+    this.resyncFollows ??= computeAllProdsFollows(
+      Object.values(this.gastProductionsCache),
+    );
     const followName =
       followKey.ruleName + followKey.idxInCallingRule + IN + followKey.inRule;
 

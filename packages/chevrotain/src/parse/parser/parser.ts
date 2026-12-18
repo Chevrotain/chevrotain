@@ -1,5 +1,4 @@
 import { toFastProperties } from "@chevrotain/utils";
-import { computeAllProdsFollows } from "../grammar/follow.js";
 import { createTokenInstance, EOF } from "../../scan/tokens_public.js";
 import {
   defaultGrammarValidatorErrorProvider,
@@ -202,16 +201,6 @@ export class Parser {
 
       // this analysis may fail if the grammar is not perfectly valid
       if (this.definitionErrors.length === 0) {
-        // The results of these computations are not needed unless error recovery is enabled.
-        if (this.recoveryEnabled) {
-          this.TRACE_INIT("computeAllProdsFollows", () => {
-            const allFollows = computeAllProdsFollows(
-              Object.values(this.gastProductionsCache),
-            );
-            this.resyncFollows = allFollows;
-          });
-        }
-
         this.TRACE_INIT("ComputeLookaheadFunctions", () => {
           this.lookaheadStrategy.initialize?.({
             rules: Object.values(this.gastProductionsCache),
