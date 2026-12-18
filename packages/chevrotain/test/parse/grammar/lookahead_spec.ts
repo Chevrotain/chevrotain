@@ -548,6 +548,38 @@ context("lookahead specs", () => {
     });
 
     context("computing lookahead sequences for", () => {
+      it("expands overlapping token categories until the paths diverge", () => {
+        const CategoryA = createToken({ name: "CategoryA" });
+        const CategoryB = createToken({ name: "CategoryB" });
+        createToken({ name: "Shared", categories: [CategoryA, CategoryB] });
+        const FirstOnly = createToken({ name: "FirstOnly" });
+        const SecondOnly = createToken({ name: "SecondOnly" });
+        const Suffix = createToken({ name: "Suffix" });
+
+        function alternative(...tokens: TokenType[]) {
+          return new Alternative({
+            definition: tokens.map(
+              (terminalType) => new Terminal({ terminalType }),
+            ),
+          });
+        }
+
+        const paths = lookAheadSequenceFromAlternatives(
+          [
+            alternative(CategoryA, CategoryB, FirstOnly, Suffix),
+            alternative(CategoryB, CategoryA, SecondOnly, Suffix),
+          ],
+          4,
+        );
+        // [Shared, Shared] is a common prefix of both alternatives.
+        // FirstOnly or SecondOnly selects the alternative.
+        // Lookahead therefore does not need Suffix.
+        expect(paths).to.deep.equal([
+          [[CategoryA, CategoryB, FirstOnly]],
+          [[CategoryB, CategoryA, SecondOnly]],
+        ]);
+      });
+
       it("two simple one token alternatives", () => {
         const alt1 = new Alternation({
           definition: [

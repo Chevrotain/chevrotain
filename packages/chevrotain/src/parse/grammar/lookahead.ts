@@ -1,4 +1,5 @@
 import { possiblePathsFrom } from "./interpreter.js";
+import { LookaheadTrie } from "./lookahead_trie.js";
 import { RestWalker } from "./rest.js";
 import { Predicate, TokenMatcher } from "../parser/parser.js";
 import {
@@ -514,58 +515,6 @@ function initializeArrayOfArrays(size: number): any[][] {
   return result;
 }
 
-/**
- * A sort of hash function between a Path in the grammar and a string.
- * Note that this returns multiple "hashes" to support the scenario of token categories.
- * -  A single path with categories may match multiple **actual** paths.
- */
-function pathToHashKeys(path: TokenType[]): string[] {
-  let keys = [""];
-  for (let i = 0; i < path.length; i++) {
-    const tokType = path[i];
-    const longerKeys = [];
-    for (let j = 0; j < keys.length; j++) {
-      const currShorterKey = keys[j];
-      longerKeys.push(currShorterKey + "_" + tokType.tokenTypeIdx);
-      for (let t = 0; t < tokType.categoryMatches!.length; t++) {
-        const categoriesKeySuffix = "_" + tokType.categoryMatches![t];
-        longerKeys.push(currShorterKey + categoriesKeySuffix);
-      }
-    }
-    keys = longerKeys;
-  }
-  return keys;
-}
-
-/**
- * Imperative style due to being called from a hot spot
- */
-function isUniquePrefixHash(
-  altKnownPathsKeys: Record<string, boolean>[],
-  searchPathKeys: string[],
-  idx: number,
-): boolean {
-  for (
-    let currAltIdx = 0;
-    currAltIdx < altKnownPathsKeys.length;
-    currAltIdx++
-  ) {
-    // We only want to test vs the other alternatives
-    if (currAltIdx === idx) {
-      continue;
-    }
-    const otherAltKnownPathsKeys = altKnownPathsKeys[currAltIdx];
-    for (let searchIdx = 0; searchIdx < searchPathKeys.length; searchIdx++) {
-      const searchKey = searchPathKeys[searchIdx];
-      if (otherAltKnownPathsKeys[searchKey] === true) {
-        return false;
-      }
-    }
-  }
-  // None of the SearchPathKeys were found in any of the other alternatives
-  return true;
-}
-
 export function lookAheadSequenceFromAlternatives(
   altsDefs: IProduction[],
   k: number,
@@ -574,15 +523,12 @@ export function lookAheadSequenceFromAlternatives(
     possiblePathsFrom([currAlt], 1),
   );
   const finalResult = initializeArrayOfArrays(partialAlts.length);
-  const altsHashes = partialAlts.map((currAltPaths) => {
-    const dict: { [key: string]: boolean } = {};
-    currAltPaths.forEach((item) => {
-      const keys = pathToHashKeys(item.partialPath);
-      keys.forEach((currKey) => {
-        dict[currKey] = true;
-      });
-    });
-    return dict;
+  const tries = partialAlts.map((paths) => {
+    const trie = new LookaheadTrie();
+    for (const { partialPath } of paths) {
+      trie.add(partialPath);
+    }
+    return trie;
   });
   let newData = partialAlts;
 
@@ -602,19 +548,19 @@ export function lookAheadSequenceFromAlternatives(
       ) {
         const currPathPrefix = currAltPathsAndSuffixes[currPathIdx].partialPath;
         const suffixDef = currAltPathsAndSuffixes[currPathIdx].suffixDef;
-        const prefixKeys = pathToHashKeys(currPathPrefix);
-        const isUnique = isUniquePrefixHash(altsHashes, prefixKeys, altIdx);
+        let isUnique = true;
+        for (let other = 0; other < tries.length; other++) {
+          if (other !== altIdx && tries[other].overlaps(currPathPrefix)) {
+            isUnique = false;
+            break;
+          }
+        }
         // End of the line for this path.
         if (isUnique || suffixDef.length === 0 || currPathPrefix.length === k) {
           const currAltResult = finalResult[altIdx];
           // TODO: Can we implement a containsPath using Maps/Dictionaries?
           if (containsPath(currAltResult, currPathPrefix) === false) {
             currAltResult.push(currPathPrefix);
-            // Update all new  keys for the current path.
-            for (let j = 0; j < prefixKeys.length; j++) {
-              const currKey = prefixKeys[j];
-              altsHashes[altIdx][currKey] = true;
-            }
           }
         }
         // Expand longer paths
@@ -626,13 +572,9 @@ export function lookAheadSequenceFromAlternatives(
           );
           newData[altIdx] = newData[altIdx].concat(newPartialPathsAndSuffixes);
 
-          // Update keys for new known paths
-          newPartialPathsAndSuffixes.forEach((item) => {
-            const prefixKeys = pathToHashKeys(item.partialPath);
-            prefixKeys.forEach((key) => {
-              altsHashes[altIdx][key] = true;
-            });
-          });
+          for (const { partialPath } of newPartialPathsAndSuffixes) {
+            tries[altIdx].add(partialPath);
+          }
         }
       }
     }

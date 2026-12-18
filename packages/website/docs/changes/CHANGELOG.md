@@ -2,18 +2,19 @@
 
 #### Performance
 
-**[Faster cold parser initialization](https://github.com/Chevrotain/chevrotain/pull/2209)**
+**Faster cold parser initialization** ([#2209](https://github.com/Chevrotain/chevrotain/pull/2209), [#2210](https://github.com/Chevrotain/chevrotain/pull/2210))
 
 - Chevrotain now optimizes parser properties after grammar recording.
+- The parser uses tries to compare lookahead paths without building string keys.
 - With `recoveryEnabled: true`, the parser computes recovery sets only on the first request and reuses them for subsequent errors.
 
 The table shows median cold initialization times (13.4.0 → 13.5.0) and the combined time reduction.
 
 | Grammar      |             Recovery off |              Recovery on |
 | ------------ | -----------------------: | -----------------------: |
-| JSON         |   4.79 → 3.73 ms (22.1%) |   4.96 → 3.75 ms (26.2%) |
-| CSS          |   8.47 → 7.04 ms (16.3%) |   8.98 → 7.00 ms (22.8%) |
-| ECMAScript 5 | 14.35 → 12.75 ms (12.9%) | 15.76 → 12.62 ms (19.5%) |
+| JSON         |   4.69 → 3.55 ms (25.3%) |   4.87 → 3.58 ms (27.5%) |
+| CSS          |   8.12 → 6.65 ms (19.5%) |   8.98 → 6.71 ms (26.0%) |
+| ECMAScript 5 | 14.24 → 11.40 ms (19.7%) | 15.51 → 11.52 ms (25.3%) |
 
 - The table uses `EmbeddedActionsParser` measurements. `CstParser` showed similar improvements.
 - Each percentage is the median of the time reductions across 24 paired rounds.
