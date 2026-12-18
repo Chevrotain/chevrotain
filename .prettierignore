@@ -3,8 +3,8 @@
 **/node_modules/
 /benchmarks/grammars/src/json/inputs/31kib.json
 /benchmarks/grammars/src/css/inputs/14kib.css
-/benchmarks/nodejs-parser/bundles/
-/benchmarks/nodejs-parser/results/
+/benchmarks/nodejs/bundles/
+/benchmarks/nodejs/results/
 
 # build artifacts
 /packages/website/docs/.vuepress/.temp

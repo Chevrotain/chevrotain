@@ -1,5 +1,5 @@
 {
-  "name": "@chevrotain/nodejs-parser-benchmark",
+  "name": "@chevrotain/nodejs-benchmark",
   "private": true,
   "type": "module",
   "engines": {

@@ -1,4 +1,4 @@
-# Node.js parser benchmarks
+# Node.js benchmarks
 
 Compare parser throughput across two Chevrotain builds. The `parse` scenario measures parsing alone. The `cst` scenario also measures construction of a concrete syntax tree.
 
@@ -6,7 +6,7 @@ Compare parser throughput across two Chevrotain builds. The `parse` scenario mea
 
 1. Use a supported Node.js release with native TypeScript support.
 2. From the repository root, run `bun install`.
-3. Run `cd benchmarks/nodejs-parser`.
+3. Run `cd benchmarks/nodejs`.
 
 ## Run a benchmark
 

@@ -35,8 +35,8 @@
         "@chevrotain/types": "workspace:*",
       },
     },
-    "benchmarks/nodejs-parser": {
-      "name": "@chevrotain/nodejs-parser-benchmark",
+    "benchmarks/nodejs": {
+      "name": "@chevrotain/nodejs-benchmark",
       "dependencies": {
         "@chevrotain/benchmark-grammars": "workspace:*",
         "commander": "14.0.3",
@@ -222,7 +222,7 @@
 
     "@chevrotain/gast": ["@chevrotain/gast@workspace:packages/gast"],
 
-    "@chevrotain/nodejs-parser-benchmark": ["@chevrotain/nodejs-parser-benchmark@workspace:benchmarks/nodejs-parser"],
+    "@chevrotain/nodejs-benchmark": ["@chevrotain/nodejs-benchmark@workspace:benchmarks/nodejs"],
 
     "@chevrotain/regexp-to-ast": ["@chevrotain/regexp-to-ast@workspace:packages/regexp-to-ast"],
 

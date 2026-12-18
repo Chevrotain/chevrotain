@@ -2,6 +2,7 @@
 node_modules
 /.idea/dictionaries/
 /.idea/
+/llm-context/
 /.tscache
 .baseDir.ts
 /bower_components
