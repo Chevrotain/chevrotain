@@ -335,17 +335,13 @@ export class RecognizerEngine {
     actionORMethodDef: GrammarAction<OUT> | DSLMethodOpts<OUT>,
     occurrence: number,
   ): OUT | undefined {
-    let lookAheadFunc = this.optionCache[this.currRuleShortName][occurrence];
+    const lookAheadFunc = this.optionCache[this.currRuleShortName][occurrence];
     let action: GrammarAction<OUT>;
     if (typeof actionORMethodDef !== "function") {
       action = actionORMethodDef.DEF;
       const predicate = actionORMethodDef.GATE;
-      // predicate present
-      if (predicate !== undefined) {
-        const orgLookaheadFunction = lookAheadFunc;
-        lookAheadFunc = () => {
-          return predicate.call(this) && orgLookaheadFunction.call(this);
-        };
+      if (predicate !== undefined && !predicate.call(this)) {
+        return undefined;
       }
     } else {
       action = actionORMethodDef;
