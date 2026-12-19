@@ -1,3 +1,21 @@
+## X.Y.Z (INSERT_DATE_HERE)
+
+#### Performance
+
+**Faster nested rule calls in `EmbeddedActionsParser`** ([#2211](https://github.com/Chevrotain/chevrotain/pull/2211))
+
+With `recoveryEnabled: false`, nested `SUBRULE` calls without options now invoke the grammar action directly.
+This skips one wrapper call per invocation.
+
+| Grammar      | Throughput gain over 13.5.0 |
+| ------------ | --------------------------: |
+| JSON         |                      +13.5% |
+| CSS          |                       +8.5% |
+| ECMAScript 5 |                       +9.9% |
+
+- The benchmark measured parsing throughput on valid input with error recovery disabled. It excluded lexing.
+- Each percentage shows the median throughput gain across 12 paired rounds on Node.js v26.15.0 (Apple M1 Max).
+
 ## 13.5.0 (12-19-2026)
 
 #### Performance
