@@ -67,10 +67,11 @@ export function addTerminalToCst(
   token: IToken,
   tokenTypeName: string,
 ): void {
-  if (node.children[tokenTypeName] === undefined) {
+  const children = node.children[tokenTypeName];
+  if (children === undefined) {
     node.children[tokenTypeName] = [token];
   } else {
-    node.children[tokenTypeName].push(token);
+    children.push(token);
   }
 }
 
@@ -79,9 +80,10 @@ export function addNoneTerminalToCst(
   ruleName: string,
   ruleResult: any,
 ): void {
-  if (node.children[ruleName] === undefined) {
+  const children = node.children[ruleName];
+  if (children === undefined) {
     node.children[ruleName] = [ruleResult];
   } else {
-    node.children[ruleName].push(ruleResult);
+    children.push(ruleResult);
   }
 }
