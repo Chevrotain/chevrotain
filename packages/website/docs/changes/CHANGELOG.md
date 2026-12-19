@@ -9,15 +9,16 @@
 - `CstParser` now clears and reuses its CST stack for each input. This avoids allocating a new stack array for each document.
 - `CstParser` now looks up each child list only once per insertion. This avoids a second lookup for repeated tokens and subrules.
 - Both parser types now index lookahead caches first by DSL method occurrence and then by rule. Rules with the same occurrence index share a cache row.
+- Both parser types now save the calling rule ID in a local variable. This avoids a stack lookup on each return from a nested rule.
 
 **Combined change in parsing throughput since Chevrotain 13.5.0**
 
 | Parser                  | Error recovery |   JSON |    CSS | ECMAScript 5 |
 | ----------------------- | -------------- | -----: | -----: | -----------: |
-| `EmbeddedActionsParser` | Disabled       | +14.8% | +10.4% |       +16.9% |
-| `EmbeddedActionsParser` | Enabled        |  -0.4% |  +2.2% |        +6.3% |
-| `CstParser`             | Disabled       | +10.1% |  +8.8% |        +4.8% |
-| `CstParser`             | Enabled        | +10.7% |  +8.4% |        +6.6% |
+| `EmbeddedActionsParser` | Disabled       | +15.9% | +12.0% |       +18.4% |
+| `EmbeddedActionsParser` | Enabled        |  +1.7% |  +3.6% |        +6.2% |
+| `CstParser`             | Disabled       | +11.2% |  +9.0% |        +5.5% |
+| `CstParser`             | Enabled        |  +9.8% |  +9.1% |        +8.2% |
 
 - Only the ECMAScript 5 benchmark uses `OPTION` gates.
 - The benchmark measured parsing throughput on valid input and excluded lexing.
