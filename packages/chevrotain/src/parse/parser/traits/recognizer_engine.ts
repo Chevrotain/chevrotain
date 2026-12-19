@@ -260,8 +260,17 @@ export class RecognizerEngine {
 
     const wrappedGrammarRule: ParserMethodInternal<ARGS, R> = Object.assign(
       rootRuleFunction as any,
-      { ruleName, originalGrammarAction: impl, coreRule: coreRuleFunction },
+      {
+        ruleName,
+        originalGrammarAction: impl,
+        coreRule: coreRuleFunction,
+      },
     );
+
+    // Only direct subrule calls need the rule ID outside the coreRule closure.
+    if (!this.outputCst && !this.recoveryEnabled) {
+      wrappedGrammarRule.shortName = shortName;
+    }
 
     return wrappedGrammarRule;
   }
@@ -619,6 +628,37 @@ export class RecognizerEngine {
     // Keep the root rule index for redundant-input errors after parsing.
     if (this.RULE_STACK_IDX >= 0) {
       this.currRuleShortName = this.RULE_STACK[this.RULE_STACK_IDX];
+    }
+  }
+
+  subruleInternalNoRecovery<ARGS extends unknown[], R>(
+    this: MixedInParser,
+    ruleToCall: ParserMethodInternal<ARGS, R>,
+    idx: number,
+    options?: SubruleMethodOpts<ARGS>,
+  ): R {
+    // In these two cases we cannot optimize by calling the grammar rule directly:
+    // 1. SUBRULE options can include ARGS, which the direct call does not forward.
+    // 2. A top-level rule needs the coreRule wrapper to handle recognition errors.
+    if (options !== undefined || this.RULE_STACK_IDX < 0) {
+      return RecognizerEngine.prototype.subruleInternal.call(
+        this,
+        ruleToCall,
+        idx,
+        options,
+      );
+    }
+
+    this.subruleIdx = idx;
+    try {
+      this.ruleInvocationStateUpdate(ruleToCall.shortName!, idx);
+      // Optimization: Bypass the coreRule wrapper to eliminate one function call per nested SUBRULE.
+      // This path runs only for embedded actions without recovery or subrule options.
+      // There is no CST to build or argument list to forward. The root rule handles
+      // recognition errors, and the finally block restores the caller's rule stack.
+      return ruleToCall.originalGrammarAction.call(this);
+    } finally {
+      this.ruleFinallyStateUpdate();
     }
   }
 
