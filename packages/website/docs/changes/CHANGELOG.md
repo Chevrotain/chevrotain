@@ -2,24 +2,25 @@
 
 #### Performance
 
-**Faster nested rule calls and `OPTION` gates** ([#2211](https://github.com/Chevrotain/chevrotain/pull/2211))
+**Faster nested rule calls, `OPTION` gates and CST construction** ([#2211](https://github.com/Chevrotain/chevrotain/pull/2211))
 
 - With `recoveryEnabled: false`, `EmbeddedActionsParser` now calls the grammar action directly for nested `SUBRULE` calls without options. This skips one wrapper call.
 - Both parser types now evaluate the `GATE` predicate directly before lookahead. This avoids creating a wrapper function for each gated `OPTION` call.
+- `CstParser` now clears and reuses its CST stack for each input. This avoids allocating a new stack array for each document.
 
 **Combined change in parsing throughput since Chevrotain 13.5.0**
 
 | Parser                  | Error recovery |   JSON |   CSS | ECMAScript 5 |
 | ----------------------- | -------------- | -----: | ----: | -----------: |
-| `EmbeddedActionsParser` | Disabled       | +15.3% | +9.6% |       +14.9% |
-| `EmbeddedActionsParser` | Enabled        |  +0.1% | +0.4% |        +3.7% |
-| `CstParser`             | Disabled       |  -0.1% | -1.0% |        +2.8% |
-| `CstParser`             | Enabled        |  +0.2% | +0.9% |        +3.9% |
+| `EmbeddedActionsParser` | Disabled       | +14.5% | +8.8% |       +15.3% |
+| `EmbeddedActionsParser` | Enabled        |  +0.5% |  0.0% |        +3.6% |
+| `CstParser`             | Disabled       |  +4.7% | +6.2% |        +7.3% |
+| `CstParser`             | Enabled        |  +6.5% | +7.9% |        +5.5% |
 
 - Only the ECMAScript 5 benchmark uses `OPTION` gates.
 - The benchmark measured parsing throughput on valid input and excluded lexing.
 - Each percentage shows the median change across 12 paired rounds on Node.js v26.15.0 (Apple M1 Max).
-- For changes of 1% or less in either direction, the 95% confidence intervals included zero.
+- With error recovery enabled, the 95% confidence intervals for `EmbeddedActionsParser` included zero for JSON and CSS.
 
 ## 13.5.0 (12-19-2026)
 
