@@ -852,7 +852,8 @@ export class RecognizerEngine {
     // Stale number values in unused slots are harmless.
     this.RULE_STACK_IDX = -1;
     // TODO: extract a specific reset for TreeBuilder trait
-    this.CST_STACK = [];
+    // Optimization: Reuse the stack to avoid allocating a new array for each input.
+    this.CST_STACK.length = 0;
   }
 
   /**
