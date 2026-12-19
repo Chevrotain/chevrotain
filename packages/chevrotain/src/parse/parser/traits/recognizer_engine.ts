@@ -215,6 +215,7 @@ export class RecognizerEngine {
         this: MixedInParser,
         ...args: ARGS
       ): R {
+        const callerShortName = this.currRuleShortName;
         try {
           this.ruleInvocationStateUpdate(shortName, this.subruleIdx);
           this.cstInvocationStateUpdate(ruleName);
@@ -225,7 +226,7 @@ export class RecognizerEngine {
         } catch (e) {
           return this.invokeRuleCatch(e, resyncEnabled, recoveryValueFunc) as R;
         } finally {
-          this.ruleFinallyStateUpdate();
+          this.ruleFinallyStateUpdate(callerShortName);
           this.cstFinallyStateUpdate();
         }
       };
@@ -234,13 +235,14 @@ export class RecognizerEngine {
         this: MixedInParser,
         ...args: ARGS
       ): R {
+        const callerShortName = this.currRuleShortName;
         try {
           this.ruleInvocationStateUpdate(shortName, this.subruleIdx);
           return impl.apply(this, args);
         } catch (e) {
           return this.invokeRuleCatch(e, resyncEnabled, recoveryValueFunc) as R;
         } finally {
-          this.ruleFinallyStateUpdate();
+          this.ruleFinallyStateUpdate(callerShortName);
         }
       };
     }
@@ -618,12 +620,13 @@ export class RecognizerEngine {
     );
   }
 
-  ruleFinallyStateUpdate(this: MixedInParser): void {
+  ruleFinallyStateUpdate(this: MixedInParser, callerShortName: number): void {
     this.RULE_STACK_IDX--;
 
     // Keep the root rule index for redundant-input errors after parsing.
     if (this.RULE_STACK_IDX >= 0) {
-      this.currRuleShortName = this.RULE_STACK[this.RULE_STACK_IDX];
+      // Optimization: The ID saved before rule entry is the caller at this depth, so skip the stack lookup.
+      this.currRuleShortName = callerShortName;
     }
   }
 
@@ -646,6 +649,7 @@ export class RecognizerEngine {
     }
 
     this.subruleIdx = idx;
+    const callerShortName = this.currRuleShortName;
     try {
       this.ruleInvocationStateUpdate(ruleToCall.shortName!, idx);
       // Optimization: Bypass the coreRule wrapper to eliminate one function call per nested SUBRULE.
@@ -654,7 +658,7 @@ export class RecognizerEngine {
       // recognition errors, and the finally block restores the caller's rule stack.
       return ruleToCall.originalGrammarAction.call(this);
     } finally {
-      this.ruleFinallyStateUpdate();
+      this.ruleFinallyStateUpdate(callerShortName);
     }
   }
 
