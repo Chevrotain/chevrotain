@@ -23,7 +23,9 @@ import { LLkLookaheadStrategy } from "../../grammar/llk_lookahead.js";
  */
 export class LooksAhead {
   maxLookahead: number;
-  // Each DSL method indexes its own table by rule, then by occurrence.
+  // Optimization: Most rules use the same few occurrence indexes, especially zero.
+  // Indexing by occurrence first allocates fewer row arrays in typical grammars.
+  // Repeated lookups across rules can hit the same row, which may improve locality.
   orCache: Function[][];
   optionCache: Function[][];
   manyCache: Function[][];
@@ -78,8 +80,8 @@ export class LooksAhead {
             });
 
             const ruleIdx = this.fullRuleNameToShort[currRule.name];
-            this.orCache[ruleIdx] ??= [];
-            this.orCache[ruleIdx][currProd.idx] = laFunc;
+            this.orCache[currProd.idx] ??= [];
+            this.orCache[currProd.idx][ruleIdx] = laFunc;
           });
         });
 
@@ -161,8 +163,8 @@ export class LooksAhead {
           prodType,
         });
         const ruleIdx = this.fullRuleNameToShort[rule.name];
-        methodCache[ruleIdx] ??= [];
-        methodCache[ruleIdx][prodOccurrence] = laFunc;
+        methodCache[prodOccurrence] ??= [];
+        methodCache[prodOccurrence][ruleIdx] = laFunc;
       },
     );
   }

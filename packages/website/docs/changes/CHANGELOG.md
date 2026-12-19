@@ -2,21 +2,22 @@
 
 #### Performance
 
-**Faster nested rule calls, `OPTION` gates and CST construction** ([#2211](https://github.com/Chevrotain/chevrotain/pull/2211))
+**Parser throughput improvements** ([#2211](https://github.com/Chevrotain/chevrotain/pull/2211))
 
 - With `recoveryEnabled: false`, `EmbeddedActionsParser` now calls the grammar action directly for nested `SUBRULE` calls without options. This skips one wrapper call.
 - Both parser types now evaluate the `GATE` predicate directly before lookahead. This avoids creating a wrapper function for each gated `OPTION` call.
 - `CstParser` now clears and reuses its CST stack for each input. This avoids allocating a new stack array for each document.
 - `CstParser` now looks up each child list only once per insertion. This avoids a second lookup for repeated tokens and subrules.
+- Both parser types now index lookahead caches first by DSL method occurrence and then by rule. Rules with the same occurrence index share a cache row.
 
 **Combined change in parsing throughput since Chevrotain 13.5.0**
 
-| Parser                  | Error recovery |   JSON |   CSS | ECMAScript 5 |
-| ----------------------- | -------------- | -----: | ----: | -----------: |
-| `EmbeddedActionsParser` | Disabled       | +14.9% | +9.1% |       +14.8% |
-| `EmbeddedActionsParser` | Enabled        |  +0.5% | +0.9% |        +3.4% |
-| `CstParser`             | Disabled       | +10.4% | +8.0% |        +5.9% |
-| `CstParser`             | Enabled        | +10.4% | +8.6% |        +8.2% |
+| Parser                  | Error recovery |   JSON |    CSS | ECMAScript 5 |
+| ----------------------- | -------------- | -----: | -----: | -----------: |
+| `EmbeddedActionsParser` | Disabled       | +14.8% | +10.4% |       +16.9% |
+| `EmbeddedActionsParser` | Enabled        |  -0.4% |  +2.2% |        +6.3% |
+| `CstParser`             | Disabled       | +10.1% |  +8.8% |        +4.8% |
+| `CstParser`             | Enabled        | +10.7% |  +8.4% |        +6.6% |
 
 - Only the ECMAScript 5 benchmark uses `OPTION` gates.
 - The benchmark measured parsing throughput on valid input and excluded lexing.
