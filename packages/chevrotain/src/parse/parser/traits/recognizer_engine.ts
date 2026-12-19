@@ -335,7 +335,7 @@ export class RecognizerEngine {
     actionORMethodDef: GrammarAction<OUT> | DSLMethodOpts<OUT>,
     occurrence: number,
   ): OUT | undefined {
-    const lookAheadFunc = this.optionCache[this.currRuleShortName][occurrence];
+    const lookAheadFunc = this.optionCache[occurrence][this.currRuleShortName];
     let action: GrammarAction<OUT>;
     if (typeof actionORMethodDef !== "function") {
       action = actionORMethodDef.DEF;
@@ -359,7 +359,7 @@ export class RecognizerEngine {
     actionORMethodDef: GrammarAction<OUT> | DSLMethodOptsWithErr<OUT>,
   ): void {
     let lookAheadFunc =
-      this.atLeastOneCache[this.currRuleShortName][prodOccurrence];
+      this.atLeastOneCache[prodOccurrence][this.currRuleShortName];
     let action;
     if (typeof actionORMethodDef !== "function") {
       action = actionORMethodDef.DEF;
@@ -415,7 +415,7 @@ export class RecognizerEngine {
     const separator = options.SEP;
 
     const firstIterationLookaheadFunc =
-      this.atLeastOneSepCache[this.currRuleShortName][prodOccurrence];
+      this.atLeastOneSepCache[prodOccurrence][this.currRuleShortName];
 
     // 1st iteration
     if (firstIterationLookaheadFunc.call(this) === true) {
@@ -467,7 +467,7 @@ export class RecognizerEngine {
     actionORMethodDef: GrammarAction<OUT> | DSLMethodOpts<OUT>,
   ): void {
     let lookaheadFunction =
-      this.manyCache[this.currRuleShortName][prodOccurrence];
+      this.manyCache[prodOccurrence][this.currRuleShortName];
     let action;
     if (typeof actionORMethodDef !== "function") {
       action = actionORMethodDef.DEF;
@@ -513,7 +513,7 @@ export class RecognizerEngine {
     const action = options.DEF;
     const separator = options.SEP;
     const firstIterationLaFunc =
-      this.manySepCache[this.currRuleShortName][prodOccurrence];
+      this.manySepCache[prodOccurrence][this.currRuleShortName];
 
     // 1st iteration
     if (firstIterationLaFunc.call(this) === true) {
@@ -606,7 +606,7 @@ export class RecognizerEngine {
   ): T {
     const alts = Array.isArray(altsOrOpts) ? altsOrOpts : altsOrOpts.DEF;
 
-    const laFunc = this.orCache[this.currRuleShortName][occurrence];
+    const laFunc = this.orCache[occurrence][this.currRuleShortName];
     const altIdxToTake = laFunc.call(this, alts);
     if (altIdxToTake !== undefined) {
       const chosenAlternative: any = alts[altIdxToTake];
