@@ -92,6 +92,34 @@ function defineRecognizerSpecs(
         expect(result).to.equal("12345");
       });
 
+      it("preserves nested error context and unwinds the rule stack on failure in optimized mode", () => {
+        class NestedParser extends EmbeddedActionsParser {
+          top = this.RULE("top", () => this.SUBRULE2(this.middle));
+          middle = this.RULE("middle", () => this.SUBRULE3(this.leaf));
+          leaf = this.RULE("leaf", () => this.CONSUME(IntTok));
+
+          constructor() {
+            super(ALL_TOKENS);
+            this.performSelfAnalysis();
+          }
+        }
+
+        const parser = new NestedParser();
+        parser.input = [createTokenInstance(MinusTok)];
+        parser.top();
+        expect(parser.errors).to.have.lengthOf(1);
+        // Direct subrule calls bypass coreRule but must still record both stacks.
+        // The error captures the root (0), SUBRULE2 (2) and SUBRULE3 (3) before unwinding.
+        expect(parser.errors[0].context).to.deep.equal({
+          ruleStack: ["top", "middle", "leaf"],
+          ruleOccurrenceStack: [0, 2, 3],
+        });
+
+        // Verify that the optimized subrule's finally block pops the stack on failure.
+        const internal = parser as unknown as MixedInParser;
+        expect(internal.RULE_STACK_IDX).to.equal(-1);
+      });
+
       it("provides a production SUBRULE1-5 that can accept arguments from its caller", () => {
         class SubRuleArgsParser extends EmbeddedActionsParser {
           private numbers = "";

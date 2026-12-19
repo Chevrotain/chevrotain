@@ -239,6 +239,9 @@ export class Parser {
     that.initRecognizerEngine(tokenVocabulary, config);
     that.initRecoverable(config);
     that.initTreeBuilder(config);
+    if (!that.outputCst && !that.recoveryEnabled) {
+      that.subruleInternal = that.subruleInternalNoRecovery;
+    }
     that.initGastRecorder(config);
     that.initPerformanceTracer(config);
 

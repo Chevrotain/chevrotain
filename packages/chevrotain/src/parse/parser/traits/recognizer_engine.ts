@@ -215,6 +215,7 @@ export class RecognizerEngine {
         this: MixedInParser,
         ...args: ARGS
       ): R {
+        const callerShortName = this.currRuleShortName;
         try {
           this.ruleInvocationStateUpdate(shortName, this.subruleIdx);
           this.cstInvocationStateUpdate(ruleName);
@@ -225,7 +226,7 @@ export class RecognizerEngine {
         } catch (e) {
           return this.invokeRuleCatch(e, resyncEnabled, recoveryValueFunc) as R;
         } finally {
-          this.ruleFinallyStateUpdate();
+          this.ruleFinallyStateUpdate(callerShortName);
           this.cstFinallyStateUpdate();
         }
       };
@@ -234,13 +235,14 @@ export class RecognizerEngine {
         this: MixedInParser,
         ...args: ARGS
       ): R {
+        const callerShortName = this.currRuleShortName;
         try {
           this.ruleInvocationStateUpdate(shortName, this.subruleIdx);
           return impl.apply(this, args);
         } catch (e) {
           return this.invokeRuleCatch(e, resyncEnabled, recoveryValueFunc) as R;
         } finally {
-          this.ruleFinallyStateUpdate();
+          this.ruleFinallyStateUpdate(callerShortName);
         }
       };
     }
@@ -260,8 +262,17 @@ export class RecognizerEngine {
 
     const wrappedGrammarRule: ParserMethodInternal<ARGS, R> = Object.assign(
       rootRuleFunction as any,
-      { ruleName, originalGrammarAction: impl, coreRule: coreRuleFunction },
+      {
+        ruleName,
+        originalGrammarAction: impl,
+        coreRule: coreRuleFunction,
+      },
     );
+
+    // Only direct subrule calls need the rule ID outside the coreRule closure.
+    if (!this.outputCst && !this.recoveryEnabled) {
+      wrappedGrammarRule.shortName = shortName;
+    }
 
     return wrappedGrammarRule;
   }
@@ -326,17 +337,13 @@ export class RecognizerEngine {
     actionORMethodDef: GrammarAction<OUT> | DSLMethodOpts<OUT>,
     occurrence: number,
   ): OUT | undefined {
-    let lookAheadFunc = this.optionCache[this.currRuleShortName][occurrence];
+    const lookAheadFunc = this.optionCache[occurrence][this.currRuleShortName];
     let action: GrammarAction<OUT>;
     if (typeof actionORMethodDef !== "function") {
       action = actionORMethodDef.DEF;
       const predicate = actionORMethodDef.GATE;
-      // predicate present
-      if (predicate !== undefined) {
-        const orgLookaheadFunction = lookAheadFunc;
-        lookAheadFunc = () => {
-          return predicate.call(this) && orgLookaheadFunction.call(this);
-        };
+      if (predicate !== undefined && !predicate.call(this)) {
+        return undefined;
       }
     } else {
       action = actionORMethodDef;
@@ -354,7 +361,7 @@ export class RecognizerEngine {
     actionORMethodDef: GrammarAction<OUT> | DSLMethodOptsWithErr<OUT>,
   ): void {
     let lookAheadFunc =
-      this.atLeastOneCache[this.currRuleShortName][prodOccurrence];
+      this.atLeastOneCache[prodOccurrence][this.currRuleShortName];
     let action;
     if (typeof actionORMethodDef !== "function") {
       action = actionORMethodDef.DEF;
@@ -410,7 +417,7 @@ export class RecognizerEngine {
     const separator = options.SEP;
 
     const firstIterationLookaheadFunc =
-      this.atLeastOneSepCache[this.currRuleShortName][prodOccurrence];
+      this.atLeastOneSepCache[prodOccurrence][this.currRuleShortName];
 
     // 1st iteration
     if (firstIterationLookaheadFunc.call(this) === true) {
@@ -462,7 +469,7 @@ export class RecognizerEngine {
     actionORMethodDef: GrammarAction<OUT> | DSLMethodOpts<OUT>,
   ): void {
     let lookaheadFunction =
-      this.manyCache[this.currRuleShortName][prodOccurrence];
+      this.manyCache[prodOccurrence][this.currRuleShortName];
     let action;
     if (typeof actionORMethodDef !== "function") {
       action = actionORMethodDef.DEF;
@@ -508,7 +515,7 @@ export class RecognizerEngine {
     const action = options.DEF;
     const separator = options.SEP;
     const firstIterationLaFunc =
-      this.manySepCache[this.currRuleShortName][prodOccurrence];
+      this.manySepCache[prodOccurrence][this.currRuleShortName];
 
     // 1st iteration
     if (firstIterationLaFunc.call(this) === true) {
@@ -601,7 +608,7 @@ export class RecognizerEngine {
   ): T {
     const alts = Array.isArray(altsOrOpts) ? altsOrOpts : altsOrOpts.DEF;
 
-    const laFunc = this.orCache[this.currRuleShortName][occurrence];
+    const laFunc = this.orCache[occurrence][this.currRuleShortName];
     const altIdxToTake = laFunc.call(this, alts);
     if (altIdxToTake !== undefined) {
       const chosenAlternative: any = alts[altIdxToTake];
@@ -613,12 +620,45 @@ export class RecognizerEngine {
     );
   }
 
-  ruleFinallyStateUpdate(this: MixedInParser): void {
+  ruleFinallyStateUpdate(this: MixedInParser, callerShortName: number): void {
     this.RULE_STACK_IDX--;
 
     // Keep the root rule index for redundant-input errors after parsing.
     if (this.RULE_STACK_IDX >= 0) {
-      this.currRuleShortName = this.RULE_STACK[this.RULE_STACK_IDX];
+      // Optimization: The ID saved before rule entry is the caller at this depth, so skip the stack lookup.
+      this.currRuleShortName = callerShortName;
+    }
+  }
+
+  subruleInternalNoRecovery<ARGS extends unknown[], R>(
+    this: MixedInParser,
+    ruleToCall: ParserMethodInternal<ARGS, R>,
+    idx: number,
+    options?: SubruleMethodOpts<ARGS>,
+  ): R {
+    // In these two cases we cannot optimize by calling the grammar rule directly:
+    // 1. SUBRULE options can include ARGS, which the direct call does not forward.
+    // 2. A top-level rule needs the coreRule wrapper to handle recognition errors.
+    if (options !== undefined || this.RULE_STACK_IDX < 0) {
+      return RecognizerEngine.prototype.subruleInternal.call(
+        this,
+        ruleToCall,
+        idx,
+        options,
+      );
+    }
+
+    this.subruleIdx = idx;
+    const callerShortName = this.currRuleShortName;
+    try {
+      this.ruleInvocationStateUpdate(ruleToCall.shortName!, idx);
+      // Optimization: Bypass the coreRule wrapper to eliminate one function call per nested SUBRULE.
+      // This path runs only for embedded actions without recovery or subrule options.
+      // There is no CST to build or argument list to forward. The root rule handles
+      // recognition errors, and the finally block restores the caller's rule stack.
+      return ruleToCall.originalGrammarAction.call(this);
+    } finally {
+      this.ruleFinallyStateUpdate(callerShortName);
     }
   }
 
@@ -816,7 +856,8 @@ export class RecognizerEngine {
     // Stale number values in unused slots are harmless.
     this.RULE_STACK_IDX = -1;
     // TODO: extract a specific reset for TreeBuilder trait
-    this.CST_STACK = [];
+    // Optimization: Reuse the stack to avoid allocating a new array for each input.
+    this.CST_STACK.length = 0;
   }
 
   /**

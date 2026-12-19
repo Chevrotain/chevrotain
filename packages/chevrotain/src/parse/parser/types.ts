@@ -10,6 +10,11 @@ export type ParserMethodInternal<ARGS extends unknown[], R> = ParserMethod<
   R
 > & {
   ruleName: string;
+  /**
+   * Numeric rule ID stored only for EmbeddedActionsParser with recovery disabled.
+   * Optimized SUBRULE calls bypass coreRule, whose closure normally supplies this ID.
+   */
+  shortName?: number;
   originalGrammarAction: Function;
   /**
    * The core rule function that bypasses root-level hooks (onBeforeParse/onAfterParse).
