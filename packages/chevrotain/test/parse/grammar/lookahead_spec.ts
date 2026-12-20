@@ -28,8 +28,7 @@ import {
   Terminal,
 } from "@chevrotain/gast";
 import { IToken, TokenType } from "@chevrotain/types";
-import { EmbeddedActionsParser } from "../../../src/parse/parser/traits/parser_traits.js";
-import { expect } from "chai";
+import { assert, expect } from "chai";
 
 describe("getProdType", () => {
   it("handles `Option`", () => {
@@ -75,28 +74,28 @@ describe("getProdType", () => {
 });
 
 context("lookahead specs", () => {
-  let ColonParserMockVar: any;
-  let IdentParserMockVar: any;
-  let CommaParserMockVar: any;
-  let KeyParserMockVar: any;
-  let EntityParserMockVar: any;
+  let IdentTok: TokenType;
+  let ColonTok: TokenType;
+  let CommaTok: TokenType;
+  let EntityTok: TokenType;
+  let KeyTok: TokenType;
   let actionDec: Rule;
   let lotsOfOrs: Rule;
   let emptyAltOr: Rule;
 
   before(() => {
-    const IdentTok = createToken({ name: "IdentTok" });
+    IdentTok = createToken({ name: "IdentTok" });
     const DotTok = createToken({ name: "DotTok" });
-    const ColonTok = createToken({ name: "ColonTok" });
+    ColonTok = createToken({ name: "ColonTok" });
     const LSquareTok = createToken({ name: "LSquareTok" });
     const RSquareTok = createToken({ name: "RSquareTok" });
     const ActionTok = createToken({ name: "ActionTok" });
     const LParenTok = createToken({ name: "LParenTok" });
     const RParenTok = createToken({ name: "RParenTok" });
-    const CommaTok = createToken({ name: "CommaTok" });
+    CommaTok = createToken({ name: "CommaTok" });
     const SemicolonTok = createToken({ name: "SemicolonTok" });
-    const EntityTok = createToken({ name: "EntityTok" });
-    const KeyTok = createToken({ name: "KeyTok" });
+    EntityTok = createToken({ name: "EntityTok" });
+    KeyTok = createToken({ name: "KeyTok" });
 
     const qualifiedName = new Rule({
       name: "qualifiedName",
@@ -248,119 +247,36 @@ context("lookahead specs", () => {
         }),
       ],
     });
-
-    class ColonParserMock extends EmbeddedActionsParser {
-      constructor() {
-        super([ColonTok]);
-      }
-
-      LA(): IToken {
-        return createRegularToken(ColonTok, ":");
-      }
-
-      protected LA_FAST(howMuch: number): IToken {
-        return this.LA();
-      }
-    }
-    ColonParserMockVar = ColonParserMock;
-
-    class IdentParserMock extends EmbeddedActionsParser {
-      constructor() {
-        super([IdentTok]);
-      }
-
-      LA(): IToken {
-        return createRegularToken(IdentTok, "bamba");
-      }
-
-      protected LA_FAST(howMuch: number): IToken {
-        return this.LA();
-      }
-    }
-    IdentParserMockVar = IdentParserMock;
-
-    class CommaParserMock extends EmbeddedActionsParser {
-      constructor() {
-        super([CommaTok]);
-      }
-
-      LA(): IToken {
-        return createRegularToken(CommaTok, ",");
-      }
-
-      protected LA_FAST(howMuch: number): IToken {
-        return this.LA();
-      }
-    }
-    CommaParserMockVar = CommaParserMock;
-
-    class EntityParserMock extends EmbeddedActionsParser {
-      constructor() {
-        super([EntityTok]);
-      }
-
-      LA(): IToken {
-        return createRegularToken(EntityTok, ",");
-      }
-
-      protected LA_FAST(howMuch: number): IToken {
-        return this.LA();
-      }
-    }
-    EntityParserMockVar = EntityParserMock;
-
-    class KeyParserMock extends EmbeddedActionsParser {
-      constructor() {
-        super([KeyTok]);
-      }
-
-      LA(): IToken {
-        return createRegularToken(KeyTok, ",");
-      }
-
-      protected LA_FAST(howMuch: number): IToken {
-        return this.LA();
-      }
-    }
-    KeyParserMockVar = KeyParserMock;
   });
 
   describe("The Grammar Lookahead namespace", () => {
-    it("can compute the lookahead function for the first OPTION in ActionDec", () => {
-      const colonMock = new ColonParserMockVar();
-      const indentMock = new IdentParserMockVar();
-
-      const laFunc = buildLookaheadFuncForOptionalProd(
+    it("returns a numeric token ID for the first OPTION in ActionDec", () => {
+      const lookahead = buildLookaheadFuncForOptionalProd(
         1,
         actionDec,
         1,
         false,
         PROD_TYPE.OPTION,
-        buildSingleAlternativeLookaheadFunction,
       );
 
-      expect(laFunc.call(colonMock)).to.equal(false);
-      expect(laFunc.call(indentMock)).to.equal(true);
+      assert(typeof lookahead === "number");
+      expect(lookahead).to.equal(IdentTok.tokenTypeIdx);
     });
 
-    it("can compute the lookahead function for the second OPTION in ActionDec", () => {
-      const colonParserMock = new ColonParserMockVar();
-      const identParserMock = new IdentParserMockVar();
-
-      const laFunc = buildLookaheadFuncForOptionalProd(
+    it("returns a numeric token ID for the second OPTION in ActionDec", () => {
+      const lookahead = buildLookaheadFuncForOptionalProd(
         2,
         actionDec,
         1,
         false,
         PROD_TYPE.OPTION,
-        buildSingleAlternativeLookaheadFunction,
       );
 
-      expect(laFunc.call(colonParserMock)).to.equal(true);
-      expect(laFunc.call(identParserMock)).to.equal(false);
+      assert(typeof lookahead === "number");
+      expect(lookahead).to.equal(ColonTok.tokenTypeIdx);
     });
 
-    it("can compute the lookahead function for OPTION with categories", () => {
+    it("returns a boolean array for an OPTION with a token category", () => {
       const B = createToken({ name: "B" });
       const C = createToken({ name: "C", categories: [B] });
 
@@ -378,68 +294,43 @@ context("lookahead specs", () => {
         ],
       });
 
-      const laFunc = buildLookaheadFuncForOptionalProd(
+      const lookahead = buildLookaheadFuncForOptionalProd(
         1,
         optionRule,
         1,
         false,
         PROD_TYPE.OPTION,
-        buildSingleAlternativeLookaheadFunction,
       );
 
-      const laMock = {
-        LA(): IToken {
-          return createRegularToken(C, "c");
-        },
-
-        LA_FAST(howMuch: number): IToken {
-          return this.LA();
-        },
-      };
-
-      // C can match B (2nd alternative) due to its categories definition
-      expect(laFunc.call(laMock)).to.be.true;
+      assert(Array.isArray(lookahead));
+      expect(lookahead[B.tokenTypeIdx!]).to.be.true;
+      expect(lookahead[C.tokenTypeIdx!]).to.be.true;
     });
 
-    it("can compute the lookahead function for the first MANY in ActionDec", () => {
-      const identParserMock = new IdentParserMockVar();
-      const commaParserMock = new CommaParserMockVar();
-
-      const laFunc = buildLookaheadFuncForOptionalProd(
+    it("returns a numeric token ID for the first MANY in ActionDec", () => {
+      const lookahead = buildLookaheadFuncForOptionalProd(
         1,
         actionDec,
         1,
         false,
         PROD_TYPE.REPETITION,
-        buildSingleAlternativeLookaheadFunction,
       );
 
-      expect(laFunc.call(commaParserMock)).to.equal(true);
-      expect(laFunc.call(identParserMock)).to.equal(false);
+      assert(typeof lookahead === "number");
+      expect(lookahead).to.equal(CommaTok.tokenTypeIdx);
     });
 
-    it("can compute the lookahead function for lots of ORs sample", () => {
-      const keyParserMock = new KeyParserMockVar();
-      const entityParserMock = new EntityParserMockVar();
-      const colonParserMock = new ColonParserMockVar();
-      const commaParserMock = new CommaParserMockVar();
+    it("returns an OR lookup table of zero-based alternative indexes", () => {
+      const lookahead = buildLookaheadFuncForOr(1, lotsOfOrs, 1, false, false);
 
-      const laFunc = buildLookaheadFuncForOr(
-        1,
-        lotsOfOrs,
-        1,
-        false,
-        false,
-        buildAlternativesLookAheadFunc,
-      );
-
-      expect(laFunc.call(commaParserMock)).to.equal(0);
-      expect(laFunc.call(keyParserMock)).to.equal(0);
-      expect(laFunc.call(entityParserMock)).to.equal(1);
-      expect(laFunc.call(colonParserMock)).to.equal(undefined);
+      assert(typeof lookahead === "object" && !Array.isArray(lookahead));
+      expect(lookahead[CommaTok.tokenTypeIdx!]).to.equal(0);
+      expect(lookahead[KeyTok.tokenTypeIdx!]).to.equal(0);
+      expect(lookahead[EntityTok.tokenTypeIdx!]).to.equal(1);
+      expect(lookahead[ColonTok.tokenTypeIdx!]).to.be.undefined;
     });
 
-    it("can compute the lookahead function for OR using categories", () => {
+    it("returns an OR lookup table that includes category members", () => {
       const A = createToken({ name: "A" });
       const B = createToken({ name: "B" });
       const C = createToken({ name: "C", categories: [B] });
@@ -470,47 +361,22 @@ context("lookahead specs", () => {
         ],
       });
 
-      const laFunc = buildLookaheadFuncForOr(
-        1,
-        orRule,
-        1,
-        false,
-        false,
-        buildAlternativesLookAheadFunc,
-      );
+      const lookahead = buildLookaheadFuncForOr(1, orRule, 1, false, false);
 
-      const laMock = {
-        LA(): IToken {
-          return createRegularToken(C, "c");
-        },
-
-        LA_FAST(howMuch: number): IToken {
-          return this.LA();
-        },
-      };
-
-      // C can match B (2nd alternative) due to its categories definition
-      expect(laFunc.call(laMock)).to.equal(1);
+      assert(typeof lookahead === "object" && !Array.isArray(lookahead));
+      expect(lookahead[C.tokenTypeIdx!]).to.equal(1);
     });
 
-    it("can compute the lookahead function for EMPTY OR sample", () => {
-      const commaParserMock = new CommaParserMockVar();
-      const keyParserMock = new KeyParserMockVar();
-      const entityParserMock = new EntityParserMockVar();
+    it("returns a function for an OR with an empty alternative", () => {
+      const laFunc = buildLookaheadFuncForOr(1, emptyAltOr, 1, false, false);
 
-      const laFunc = buildLookaheadFuncForOr(
-        1,
-        emptyAltOr,
-        1,
-        false,
-        false,
-        buildAlternativesLookAheadFunc,
-      );
-
-      expect(laFunc.call(keyParserMock)).to.equal(0);
-      expect(laFunc.call(entityParserMock)).to.equal(1);
+      assert(typeof laFunc === "function");
+      const choose = (tok: TokenType) =>
+        laFunc.call({ LA_FAST: () => createRegularToken(tok) }, []);
+      expect(choose(KeyTok)).to.equal(0);
+      expect(choose(EntityTok)).to.equal(1);
       // none matches so the last empty alternative should be taken (idx 2)
-      expect(laFunc.call(commaParserMock)).to.equal(2);
+      expect(choose(CommaTok)).to.equal(2);
     });
   });
 
@@ -796,7 +662,7 @@ context("lookahead specs", () => {
       });
     });
 
-    context("computing lookahead functions for", () => {
+    context("lookahead return types", () => {
       class MockParser {
         public input: IToken[];
 
@@ -821,61 +687,64 @@ context("lookahead specs", () => {
         }
       }
 
-      it("inheritance Alternative alternatives - positive", () => {
+      it("returns an OR lookup table that preserves category precedence", () => {
         const alternatives = [
           [[ExtendsAlphaAlpha]], // 0
           [[ExtendsAlpha]], // 1
           [[Alpha]], // 2
         ];
-        const laFunc = buildAlternativesLookAheadFunc(
+        const table = buildAlternativesLookAheadFunc(
           alternatives,
           false,
           tokenStructuredMatcher,
           false,
         );
 
-        expect(laFunc.call(new MockParser([Alpha]))).to.equal(2);
-        expect(laFunc.call(new MockParser([ExtendsAlpha]))).to.equal(1);
-        expect(laFunc.call(new MockParser([ExtendsAlphaAlpha]))).to.equal(0);
+        assert(typeof table === "object" && !Array.isArray(table));
+        expect(table[Alpha.tokenTypeIdx!]).to.equal(2);
+        expect(table[ExtendsAlpha.tokenTypeIdx!]).to.equal(1);
+        expect(table[ExtendsAlphaAlpha.tokenTypeIdx!]).to.equal(0);
       });
 
-      it("simple alternatives - positive", () => {
+      it("returns a lookup table for single-token OR alternatives", () => {
         const alternatives = [
           [[Alpha], [Beta]], // 0
           [[Delta], [Gamma]], // 1
           [[Charlie]], // 2
         ];
-        const laFunc = buildAlternativesLookAheadFunc(
+        const table = buildAlternativesLookAheadFunc(
           alternatives,
           false,
           tokenStructuredMatcher,
           false,
         );
 
-        expect(laFunc.call(new MockParser([Alpha]))).to.equal(0);
-        expect(laFunc.call(new MockParser([Beta]))).to.equal(0);
-        expect(laFunc.call(new MockParser([Delta]))).to.equal(1);
-        expect(laFunc.call(new MockParser([Gamma]))).to.equal(1);
-        expect(laFunc.call(new MockParser([Charlie]))).to.equal(2);
+        assert(typeof table === "object" && !Array.isArray(table));
+        expect(table[Alpha.tokenTypeIdx!]).to.equal(0);
+        expect(table[Beta.tokenTypeIdx!]).to.equal(0);
+        expect(table[Delta.tokenTypeIdx!]).to.equal(1);
+        expect(table[Gamma.tokenTypeIdx!]).to.equal(1);
+        expect(table[Charlie.tokenTypeIdx!]).to.equal(2);
       });
 
-      it("simple alternatives - negative", () => {
+      it("returns an OR lookup table with no entry for unmatched tokens", () => {
         const alternatives = [
           [[Alpha], [Beta]], // 0
           [[Delta], [Gamma]], // 1
         ];
-        const laFunc = buildAlternativesLookAheadFunc(
+        const table = buildAlternativesLookAheadFunc(
           alternatives,
           false,
           tokenStructuredMatcher,
           false,
         );
 
-        expect(laFunc.call(new MockParser([]))).to.be.undefined;
-        expect(laFunc.call(new MockParser([Charlie]))).to.be.undefined;
+        assert(typeof table === "object" && !Array.isArray(table));
+        expect(table[END_OF_FILE.tokenTypeIdx]).to.be.undefined;
+        expect(table[Charlie.tokenTypeIdx!]).to.be.undefined;
       });
 
-      it("complex alternatives - positive", () => {
+      it("returns a function that selects multi-token OR alternatives", () => {
         const alternatives = [
           [
             [Alpha, Beta, Gamma],
@@ -890,17 +759,26 @@ context("lookahead specs", () => {
           tokenStructuredMatcher,
           false,
         );
+        assert(typeof laFunc === "function");
 
-        expect(laFunc.call(new MockParser([Alpha, Beta, Gamma]))).to.equal(0);
+        expect(laFunc.call(new MockParser([Alpha, Beta, Gamma]), [])).to.equal(
+          0,
+        );
         expect(
-          laFunc.call(new MockParser([Alpha, Beta, Gamma, Delta])),
+          laFunc.call(new MockParser([Alpha, Beta, Gamma, Delta]), []),
         ).to.equal(0);
-        expect(laFunc.call(new MockParser([Alpha, Beta, Delta]))).to.equal(0);
-        expect(laFunc.call(new MockParser([Alpha, Beta, Beta]))).to.equal(1);
-        expect(laFunc.call(new MockParser([Alpha, Beta, Charlie]))).to.equal(2);
+        expect(laFunc.call(new MockParser([Alpha, Beta, Delta]), [])).to.equal(
+          0,
+        );
+        expect(laFunc.call(new MockParser([Alpha, Beta, Beta]), [])).to.equal(
+          1,
+        );
+        expect(
+          laFunc.call(new MockParser([Alpha, Beta, Charlie]), []),
+        ).to.equal(2);
       });
 
-      it("complex alternatives - negative", () => {
+      it("returns a multi-token OR function that reports no match", () => {
         const alternatives = [
           [
             [Alpha, Beta, Gamma],
@@ -915,16 +793,17 @@ context("lookahead specs", () => {
           tokenStructuredMatcher,
           false,
         );
+        assert(typeof laFunc === "function");
 
-        expect(laFunc.call(new MockParser([]))).to.be.undefined;
-        expect(laFunc.call(new MockParser([Alpha, Gamma, Gamma]))).to.be
+        expect(laFunc.call(new MockParser([]), [])).to.be.undefined;
+        expect(laFunc.call(new MockParser([Alpha, Gamma, Gamma]), [])).to.be
           .undefined;
-        expect(laFunc.call(new MockParser([Charlie]))).to.be.undefined;
-        expect(laFunc.call(new MockParser([Beta, Alpha, Beta, Gamma]))).to.be
-          .undefined;
+        expect(laFunc.call(new MockParser([Charlie]), [])).to.be.undefined;
+        expect(laFunc.call(new MockParser([Beta, Alpha, Beta, Gamma]), [])).to
+          .be.undefined;
       });
 
-      it("complex alternatives with inheritance - positive", () => {
+      it("returns a multi-token OR function that matches category members", () => {
         const alternatives = [
           [[ExtendsAlpha, Beta]], // 0
           [[Alpha, Beta]], // 1
@@ -936,17 +815,15 @@ context("lookahead specs", () => {
           tokenStructuredMatcher,
           false,
         );
+        assert(typeof laFunc === "function");
 
-        expect(laFunc.call(new MockParser([Alpha, Beta]))).to.equal(1);
-        expect(laFunc.call(new MockParser([ExtendsAlphaAlpha, Beta]))).to.equal(
-          0,
-        );
-        // expect(
-        //     laFunc.call(new MockParser([ExtendsAlpha, Beta]))
-        // ).to.equal(0)
+        expect(laFunc.call(new MockParser([Alpha, Beta]), [])).to.equal(1);
+        expect(
+          laFunc.call(new MockParser([ExtendsAlphaAlpha, Beta]), []),
+        ).to.equal(0);
       });
 
-      it("complex alternatives with inheritance - negative", () => {
+      it("returns an OR function that requires the full path after a category match", () => {
         const alternatives = [
           [[ExtendsAlpha, Beta]], // 0
           [[Alpha, Gamma]], // 1
@@ -958,13 +835,14 @@ context("lookahead specs", () => {
           tokenStructuredMatcher,
           false,
         );
+        assert(typeof laFunc === "function");
 
-        expect(laFunc.call(new MockParser([Alpha, Beta]))).to.be.undefined;
-        expect(laFunc.call(new MockParser([ExtendsAlphaAlpha, Delta]))).to.be
-          .undefined;
+        expect(laFunc.call(new MockParser([Alpha, Beta]), [])).to.be.undefined;
+        expect(laFunc.call(new MockParser([ExtendsAlphaAlpha, Delta]), [])).to
+          .be.undefined;
       });
 
-      it("Empty alternatives", () => {
+      it("returns an OR function that falls back to the empty alternative", () => {
         const alternatives = [
           [[Alpha]], // 0
           [[]], // 1
@@ -975,57 +853,62 @@ context("lookahead specs", () => {
           tokenStructuredMatcher,
           false,
         );
+        assert(typeof laFunc === "function");
 
-        expect(laFunc.call(new MockParser([Alpha]))).to.equal(0);
-        expect(laFunc.call(new MockParser([]))).to.equal(1); // empty alternative always matches
-        expect(laFunc.call(new MockParser([Delta]))).to.equal(1); // empty alternative always matches
+        expect(laFunc.call(new MockParser([Alpha]), [])).to.equal(0);
+        expect(laFunc.call(new MockParser([]), [])).to.equal(1); // empty alternative always matches
+        expect(laFunc.call(new MockParser([Delta]), [])).to.equal(1); // empty alternative always matches
       });
 
-      it("simple optional - positive", () => {
+      it("returns a boolean array for multiple accepted token IDs", () => {
         const alternative = [[Alpha], [Beta], [Charlie]];
-        const laFunc = buildSingleAlternativeLookaheadFunction(
+        const table = buildSingleAlternativeLookaheadFunction(
           alternative,
           tokenStructuredMatcher,
           false,
         );
 
-        expect(laFunc.call(new MockParser([Alpha]))).to.be.true;
-        expect(laFunc.call(new MockParser([Beta]))).to.be.true;
-        expect(laFunc.call(new MockParser([Charlie]))).to.be.true;
+        assert(Array.isArray(table));
+        expect(table[Alpha.tokenTypeIdx!]).to.be.true;
+        expect(table[Beta.tokenTypeIdx!]).to.be.true;
+        expect(table[Charlie.tokenTypeIdx!]).to.be.true;
       });
 
-      it("simple optional - negative", () => {
+      it("returns a boolean array that excludes unmatched token IDs", () => {
         const alternative = [[Alpha], [Beta], [Charlie]];
-        const laFunc = buildSingleAlternativeLookaheadFunction(
+        const table = buildSingleAlternativeLookaheadFunction(
           alternative,
           tokenStructuredMatcher,
           false,
         );
 
-        expect(laFunc.call(new MockParser([Delta]))).to.be.false;
-        expect(laFunc.call(new MockParser([Gamma]))).to.be.false;
+        assert(Array.isArray(table));
+        expect(table[Delta.tokenTypeIdx!]).not.to.be.true;
+        expect(table[Gamma.tokenTypeIdx!]).not.to.be.true;
       });
 
-      it("complex optional - positive", () => {
+      it("returns an OPTION function that matches single- and multi-token paths", () => {
         const alternative = [[Alpha, Beta, Gamma], [Beta], [Charlie, Delta]];
         const laFunc = buildSingleAlternativeLookaheadFunction(
           alternative,
           tokenStructuredMatcher,
           false,
         );
+        assert(typeof laFunc === "function");
 
         expect(laFunc.call(new MockParser([Alpha, Beta, Gamma]))).to.be.true;
         expect(laFunc.call(new MockParser([Beta]))).to.be.true;
         expect(laFunc.call(new MockParser([Charlie, Delta]))).to.be.true;
       });
 
-      it("complex optional - Negative", () => {
+      it("returns an OPTION function that rejects incomplete or mismatched paths", () => {
         const alternative = [[Alpha, Beta, Gamma], [Beta], [Charlie, Delta]];
         const laFunc = buildSingleAlternativeLookaheadFunction(
           alternative,
           tokenStructuredMatcher,
           false,
         );
+        assert(typeof laFunc === "function");
 
         expect(laFunc.call(new MockParser([Alpha, Charlie, Gamma]))).to.be
           .false;
@@ -1033,13 +916,14 @@ context("lookahead specs", () => {
         expect(laFunc.call(new MockParser([Charlie, Beta]))).to.be.false;
       });
 
-      it("complex optional with inheritance - positive", () => {
+      it("returns a multi-token OPTION function that matches category members", () => {
         const alternative = [[Alpha, ExtendsAlpha, ExtendsAlphaAlpha]];
         const laFunc = buildSingleAlternativeLookaheadFunction(
           alternative,
           tokenStructuredMatcher,
           false,
         );
+        assert(typeof laFunc === "function");
 
         expect(
           laFunc.call(new MockParser([Alpha, ExtendsAlpha, ExtendsAlphaAlpha])),
@@ -1069,13 +953,14 @@ context("lookahead specs", () => {
         ).to.be.true;
       });
 
-      it("complex optional with inheritance - negative", () => {
+      it("returns a multi-token OPTION function that rejects category mismatches", () => {
         const alternative = [[Alpha, ExtendsAlpha, ExtendsAlphaAlpha]];
         const laFunc = buildSingleAlternativeLookaheadFunction(
           alternative,
           tokenStructuredMatcher,
           false,
         );
+        assert(typeof laFunc === "function");
 
         expect(
           laFunc.call(new MockParser([Gamma, ExtendsAlpha, ExtendsAlphaAlpha])),

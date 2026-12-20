@@ -1,7 +1,8 @@
 import {
+  AlternationLookahead,
   ILookaheadStrategy,
   ILookaheadValidationError,
-  IOrAlt,
+  OptionalLookahead,
   OptionalProductionType,
   Rule,
   TokenType,
@@ -15,10 +16,8 @@ import {
   validateSomeNonEmptyLookaheadPath,
 } from "./checks.js";
 import {
-  buildAlternativesLookAheadFunc,
   buildLookaheadFuncForOptionalProd,
   buildLookaheadFuncForOr,
-  buildSingleAlternativeLookaheadFunction,
   getProdType,
 } from "./lookahead.js";
 import { IParserDefinitionError } from "./types.js";
@@ -108,14 +107,13 @@ export class LLkLookaheadStrategy implements ILookaheadStrategy {
     maxLookahead: number;
     hasPredicates: boolean;
     dynamicTokensEnabled: boolean;
-  }): (orAlts?: IOrAlt<any>[] | undefined) => number | undefined {
+  }): AlternationLookahead {
     return buildLookaheadFuncForOr(
       options.prodOccurrence,
       options.rule,
       options.maxLookahead,
       options.hasPredicates,
       options.dynamicTokensEnabled,
-      buildAlternativesLookAheadFunc,
     );
   }
 
@@ -125,14 +123,13 @@ export class LLkLookaheadStrategy implements ILookaheadStrategy {
     rule: Rule;
     maxLookahead: number;
     dynamicTokensEnabled: boolean;
-  }): () => boolean {
+  }): OptionalLookahead {
     return buildLookaheadFuncForOptionalProd(
       options.prodOccurrence,
       options.rule,
       options.maxLookahead,
       options.dynamicTokensEnabled,
       getProdType(options.prodType),
-      buildSingleAlternativeLookaheadFunction,
     );
   }
 }

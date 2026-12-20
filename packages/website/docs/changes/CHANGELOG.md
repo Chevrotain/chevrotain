@@ -2,27 +2,37 @@
 
 #### Performance
 
-**Parser throughput improvements** ([#2211](https://github.com/Chevrotain/chevrotain/pull/2211))
-
-- With `recoveryEnabled: false`, `EmbeddedActionsParser` now calls the grammar action directly for nested `SUBRULE` calls without options. This skips one wrapper call.
-- Both parser types now evaluate the `GATE` predicate directly before lookahead. This avoids creating a wrapper function for each gated `OPTION` call.
-- `CstParser` now clears and reuses its CST stack for each input. This avoids allocating a new stack array for each document.
-- `CstParser` now looks up each child list only once per insertion. This avoids a second lookup for repeated tokens and subrules.
-- Both parser types now index lookahead caches first by DSL method occurrence and then by rule. Rules with the same occurrence index share a cache row.
-- Both parser types now save the calling rule ID in a local variable. This avoids a stack lookup on each return from a nested rule.
-
 **Combined change in parsing throughput since Chevrotain 13.5.0**
 
 | Parser                  | Error recovery |   JSON |    CSS | ECMAScript 5 |
 | ----------------------- | -------------- | -----: | -----: | -----------: |
-| `EmbeddedActionsParser` | Disabled       | +15.9% | +12.0% |       +18.4% |
-| `EmbeddedActionsParser` | Enabled        |  +1.7% |  +3.6% |        +6.2% |
-| `CstParser`             | Disabled       | +11.2% |  +9.0% |        +5.5% |
-| `CstParser`             | Enabled        |  +9.8% |  +9.1% |        +8.2% |
+| `EmbeddedActionsParser` | Disabled       | +57.1% | +48.2% |       +33.8% |
+| `EmbeddedActionsParser` | Enabled        | +24.9% | +25.1% |       +19.3% |
+| `CstParser`             | Disabled       | +15.9% | +12.3% |        +9.3% |
+| `CstParser`             | Enabled        | +15.9% | +13.1% |       +11.2% |
 
-- Only the ECMAScript 5 benchmark uses `OPTION` gates.
-- The benchmark measured parsing throughput on valid input and excluded lexing.
-- Each percentage shows the median change across 12 paired rounds on Node.js v26.15.0 (Apple M1 Max).
+`CstParser` also builds a concrete syntax tree during parsing.
+The time spent building the tree reduces the relative impact of faster lookahead on overall throughput.
+
+- The benchmark measured parsing throughput on valid input and **excluded lexing**.
+  - When lexing accounts for most of the processing time (e.g. JSON), end-to-end gains are smaller.
+- Each percentage shows the median change across 12 paired rounds on an Apple M1 Max.
+- We chose Node.js 27 alpha (`v27.0.0-alpha.0.4.0`) for its newer V8 engine (15.6 compared with 14.6 in Node.js 26).
+
+**List of Optimizations** ([#2211](https://github.com/Chevrotain/chevrotain/pull/2211))
+
+1. With `recoveryEnabled: false`, `EmbeddedActionsParser` now calls the grammar action directly for nested `SUBRULE` calls without options. This skips one wrapper call.
+2. Both parser types now evaluate the `GATE` predicate directly before lookahead. This avoids creating a wrapper function for each gated `OPTION` call.
+3. `CstParser` now clears and reuses its CST stack for each input. This avoids allocating a new stack array for each document.
+4. `CstParser` now looks up each child list only once per insertion. This avoids a second lookup for repeated tokens and subrules.
+5. Both parser types now index lookahead caches first by DSL method occurrence and then by rule. Rules with the same occurrence index share a cache row.
+6. Both parser types now save the calling rule ID in a local variable. This avoids a stack lookup on each return from a nested rule.
+7. For eligible single-token lookahead, both parser types now compare token IDs or use lookup tables directly. This avoids a call to a lookahead function.
+
+**Soft breaking change:** The experimental [`ILookaheadStrategy`](https://github.com/Chevrotain/chevrotain/blob/v13.6.0/packages/types/api.d.ts#L2302-L2374) builders can now return token IDs or lookup tables as well as functions.
+Custom strategies that return functions remain compatible.
+If you call or wrap a builder directly, make sure that `typeof lookahead === "function"` before calling its result.
+If you call an alternation lookahead function directly, pass the `OR` alternatives as `orAlts`.
 
 ## 13.5.0 (12-19-2026)
 

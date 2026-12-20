@@ -14,11 +14,13 @@ import {
   IParserConfig,
   IToken,
   ITokenGrammarPath,
+  OptionalLookahead,
   TokenType,
 } from "@chevrotain/types";
 import { MismatchedTokenException } from "../../exceptions_public.js";
 import { IN } from "../../constants.js";
 import { MixedInParser } from "./parser_traits.js";
+import { matchesOptionalLookahead } from "./looksahead.js";
 import { DEFAULT_PARSER_CONFIG } from "../parser.js";
 
 export const EOF_FOLLOW_KEY: any = {};
@@ -95,7 +97,7 @@ export class Recoverable {
     this: MixedInParser,
     grammarRule: Function,
     grammarRuleArgs: any[],
-    lookAheadFunc: () => boolean,
+    lookahead: OptionalLookahead,
     expectedTokType: TokenType,
   ): void {
     // TODO: can the resyncTokenType be cached?
@@ -132,7 +134,7 @@ export class Recoverable {
       if (this.tokenMatcher(currToken, expectedTokType)) {
         generateErrorMessage();
         return; // must return here to avoid reverting the inputIdx
-      } else if (lookAheadFunc.call(this)) {
+      } else if (matchesOptionalLookahead(this, lookahead)) {
         // we skipped enough tokens so we can resync right back into another iteration of the repetition grammar rule
         generateErrorMessage();
         // recursive invocation in other to support multiple re-syncs in the same top level repetition grammar rule
@@ -402,7 +404,7 @@ export class Recoverable {
     this: MixedInParser,
     prodFunc: Function,
     args: any[],
-    lookaheadFunc: () => boolean,
+    lookahead: OptionalLookahead,
     cache: IFirstAfterRepetition[][],
     prodOccurrence: number,
     nextToksWalker: typeof AbstractNextTerminalAfterProductionWalker,
@@ -445,7 +447,7 @@ export function attemptInRepetitionRecovery(
   this: MixedInParser,
   prodFunc: Function,
   args: any[],
-  lookaheadFunc: () => boolean,
+  lookahead: OptionalLookahead,
   cache: IFirstAfterRepetition[][],
   prodOccurrence: number,
   nextToksWalker: typeof AbstractNextTerminalAfterProductionWalker,
@@ -500,7 +502,7 @@ export function attemptInRepetitionRecovery(
     this.tryInRepetitionRecovery(
       prodFunc,
       args,
-      lookaheadFunc,
+      lookahead,
       expectTokAfterLastMatch,
     );
   }

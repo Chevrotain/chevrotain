@@ -40,6 +40,7 @@ import {
 import { IN_RULE_RECOVERY_EXCEPTION } from "./recoverable.js";
 import { EOF } from "../../../scan/tokens_public.js";
 import { MixedInParser } from "./parser_traits.js";
+import { matchesOptionalLookahead } from "./looksahead.js";
 import {
   augmentTokenTypes,
   isTokenType,
@@ -337,7 +338,7 @@ export class RecognizerEngine {
     actionORMethodDef: GrammarAction<OUT> | DSLMethodOpts<OUT>,
     occurrence: number,
   ): OUT | undefined {
-    const lookAheadFunc = this.optionCache[occurrence][this.currRuleShortName];
+    const lookahead = this.optionCache[occurrence][this.currRuleShortName];
     let action: GrammarAction<OUT>;
     if (typeof actionORMethodDef !== "function") {
       action = actionORMethodDef.DEF;
@@ -349,7 +350,7 @@ export class RecognizerEngine {
       action = actionORMethodDef;
     }
 
-    if (lookAheadFunc.call(this) === true) {
+    if (matchesOptionalLookahead(this, lookahead) === true) {
       return action.call(this);
     }
     return undefined;
@@ -360,7 +361,7 @@ export class RecognizerEngine {
     prodOccurrence: number,
     actionORMethodDef: GrammarAction<OUT> | DSLMethodOptsWithErr<OUT>,
   ): void {
-    let lookAheadFunc =
+    let lookahead =
       this.atLeastOneCache[prodOccurrence][this.currRuleShortName];
     let action;
     if (typeof actionORMethodDef !== "function") {
@@ -368,19 +369,21 @@ export class RecognizerEngine {
       const predicate = actionORMethodDef.GATE;
       // predicate present
       if (predicate !== undefined) {
-        const orgLookaheadFunction = lookAheadFunc;
-        lookAheadFunc = () => {
-          return predicate.call(this) && orgLookaheadFunction.call(this);
+        const original = lookahead;
+        lookahead = () => {
+          return (
+            predicate.call(this) && matchesOptionalLookahead(this, original)
+          );
         };
       }
     } else {
       action = actionORMethodDef;
     }
 
-    if ((<Function>lookAheadFunc).call(this) === true) {
+    if (matchesOptionalLookahead(this, lookahead) === true) {
       let notStuck = this.doSingleRepetition(action);
       while (
-        (<Function>lookAheadFunc).call(this) === true &&
+        matchesOptionalLookahead(this, lookahead) === true &&
         notStuck === true
       ) {
         notStuck = this.doSingleRepetition(action);
@@ -401,7 +404,7 @@ export class RecognizerEngine {
     this.attemptInRepetitionRecovery(
       this.atLeastOneInternal,
       [prodOccurrence, actionORMethodDef],
-      <any>lookAheadFunc,
+      lookahead,
       this.firstAfterAtLeastOneCache,
       prodOccurrence,
       NextTerminalAfterAtLeastOneWalker,
@@ -416,11 +419,11 @@ export class RecognizerEngine {
     const action = options.DEF;
     const separator = options.SEP;
 
-    const firstIterationLookaheadFunc =
+    const firstLookahead =
       this.atLeastOneSepCache[prodOccurrence][this.currRuleShortName];
 
     // 1st iteration
-    if (firstIterationLookaheadFunc.call(this) === true) {
+    if (matchesOptionalLookahead(this, firstLookahead) === true) {
       (<GrammarAction<OUT>>action).call(this);
 
       //  TODO: Optimization can move this function construction into "attemptInRepetitionRecovery"
@@ -468,17 +471,18 @@ export class RecognizerEngine {
     prodOccurrence: number,
     actionORMethodDef: GrammarAction<OUT> | DSLMethodOpts<OUT>,
   ): void {
-    let lookaheadFunction =
-      this.manyCache[prodOccurrence][this.currRuleShortName];
+    let lookahead = this.manyCache[prodOccurrence][this.currRuleShortName];
     let action;
     if (typeof actionORMethodDef !== "function") {
       action = actionORMethodDef.DEF;
       const predicate = actionORMethodDef.GATE;
       // predicate present
       if (predicate !== undefined) {
-        const orgLookaheadFunction = lookaheadFunction;
-        lookaheadFunction = () => {
-          return predicate.call(this) && orgLookaheadFunction.call(this);
+        const original = lookahead;
+        lookahead = () => {
+          return (
+            predicate.call(this) && matchesOptionalLookahead(this, original)
+          );
         };
       }
     } else {
@@ -486,7 +490,10 @@ export class RecognizerEngine {
     }
 
     let notStuck = true;
-    while (lookaheadFunction.call(this) === true && notStuck === true) {
+    while (
+      matchesOptionalLookahead(this, lookahead) === true &&
+      notStuck === true
+    ) {
       notStuck = this.doSingleRepetition(action);
     }
 
@@ -494,7 +501,7 @@ export class RecognizerEngine {
     this.attemptInRepetitionRecovery(
       this.manyInternal,
       [prodOccurrence, actionORMethodDef],
-      <any>lookaheadFunction,
+      lookahead,
       this.firstAfterManyCache,
       prodOccurrence,
       NextTerminalAfterManyWalker,
@@ -514,11 +521,11 @@ export class RecognizerEngine {
   ): void {
     const action = options.DEF;
     const separator = options.SEP;
-    const firstIterationLaFunc =
+    const firstLookahead =
       this.manySepCache[prodOccurrence][this.currRuleShortName];
 
     // 1st iteration
-    if (firstIterationLaFunc.call(this) === true) {
+    if (matchesOptionalLookahead(this, firstLookahead) === true) {
       action.call(this);
 
       const separatorLookAheadFunc = () => {
@@ -608,8 +615,11 @@ export class RecognizerEngine {
   ): T {
     const alts = Array.isArray(altsOrOpts) ? altsOrOpts : altsOrOpts.DEF;
 
-    const laFunc = this.orCache[occurrence][this.currRuleShortName];
-    const altIdxToTake = laFunc.call(this, alts);
+    const lookahead = this.orCache[occurrence][this.currRuleShortName];
+    const altIdxToTake =
+      typeof lookahead === "function"
+        ? lookahead.call(this, alts)
+        : lookahead[this.LA_FAST(1).tokenTypeIdx];
     if (altIdxToTake !== undefined) {
       const chosenAlternative: any = alts[altIdxToTake];
       return chosenAlternative.ALT.call(this);

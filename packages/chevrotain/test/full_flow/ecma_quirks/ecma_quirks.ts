@@ -105,7 +105,7 @@ class EcmaScriptQuirksLookaheadStrategy implements ILookaheadStrategy {
     maxLookahead: number;
     hasPredicates: boolean;
     dynamicTokensEnabled: boolean;
-  }): (orAlts?: IOrAlt<any>[] | undefined) => number | undefined {
+  }): (orAlts: IOrAlt<any>[]) => number | undefined {
     const alts = getLookaheadPaths({
       occurrence: options.prodOccurrence,
       rule: options.rule,

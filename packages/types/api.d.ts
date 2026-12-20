@@ -2252,6 +2252,53 @@ export const LLkLookaheadStrategy: ILLkLookaheadStrategyConstructor;
 /**
  * @experimental
  */
+export type AlternationLookahead =
+  /**
+   * **Generic:** The function returns the zero-based index of the matching alternative or `undefined` for no match.
+   * The parser passes the current `OR` alternatives as `orAlts`.
+   * If any alternative has a gate, the strategy must return a function that evaluates the gates.
+   */
+  | ((orAlts: IOrAlt<any>[]) => number | undefined)
+  /**
+   * **Optional optimization:** The parser looks up the next token's `tokenTypeIdx` in a table.
+   *
+   * A strategy should return a table only under these conditions:
+   * - The next token's `tokenTypeIdx` alone determines which alternative matches.
+   * - No alternative has a `GATE`.
+   * - The strategy knows all matching token types at parser initialization.
+   *
+   * Each matching entry gives the zero-based index of the alternative.
+   * An `undefined` entry means that no alternative matches.
+   */
+  | Record<number, number | undefined>;
+
+/**
+ * @experimental
+ */
+export type OptionalLookahead =
+  /**
+   * **Generic:** Use a function for multi-token lookahead, dynamic token types or custom lookahead logic.
+   * The function returns `true` to enter the option or repetition.
+   */
+  | (() => boolean)
+  /**
+   * **Optional optimization:** The parser compares the next token's `tokenTypeIdx` with the expected ID.
+   *
+   * If one token of lookahead suffices and only one token type can match, return its `tokenTypeIdx`.
+   */
+  | number
+  /**
+   * **Optional optimization:** The parser looks up the next token's `tokenTypeIdx` in a boolean array.
+   *
+   * If one token of lookahead suffices and multiple token types can match, use a boolean array.
+   * Set the entry for each accepted `tokenTypeIdx` to `true`.
+   * Include token types that match through token categories.
+   */
+  | boolean[];
+
+/**
+ * @experimental
+ */
 export interface ILookaheadStrategy {
   /**
    * Performs validations on the grammar specific to this lookahead strategy.
@@ -2280,7 +2327,7 @@ export interface ILookaheadStrategy {
   initialize?(options: { rules: Rule[] }): void;
 
   /**
-   * Builds a lookahead function for alternations/`OR` parser methods.
+   * Builds the lookahead for an `OR` production.
    *
    * @param options.prodOccurrence The occurrence number of this `OR` within its rule.
    *
@@ -2292,7 +2339,7 @@ export interface ILookaheadStrategy {
    *
    * @param options.dynamicTokensEnabled Whether dynamic tokens are enabled for this parser.
    *
-   * @returns A function that is able to compute which of the alternatives to choose while parsing.
+   * @returns A function or a table that selects an alternative.
    */
   buildLookaheadForAlternation(options: {
     prodOccurrence: number;
@@ -2300,10 +2347,10 @@ export interface ILookaheadStrategy {
     maxLookahead: number;
     hasPredicates: boolean;
     dynamicTokensEnabled: boolean;
-  }): (orAlts?: IOrAlt<any>[] | undefined) => number | undefined;
+  }): AlternationLookahead;
 
   /**
-   * Builds a lookahead function for optional productions.
+   * Builds the lookahead for an option or repetition.
    *
    * @param options.prodOccurrence The occurrence number of this production within its rule.
    *
@@ -2315,7 +2362,7 @@ export interface ILookaheadStrategy {
    *
    * @param options.dynamicTokensEnabled Whether dynamic tokens are enabled for this parser.
    *
-   * @returns A function is able to compute whether to parse the production or to continue with the rest of the parser rule.
+   * @returns A function, token ID or table that determines whether to enter the production.
    */
   buildLookaheadForOptional(options: {
     prodOccurrence: number;
@@ -2323,7 +2370,7 @@ export interface ILookaheadStrategy {
     rule: Rule;
     maxLookahead: number;
     dynamicTokensEnabled: boolean;
-  }): () => boolean;
+  }): OptionalLookahead;
 }
 
 export interface ILookaheadValidationError {
