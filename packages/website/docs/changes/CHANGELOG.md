@@ -1,3 +1,5 @@
+# Changelog
+
 ## 13.6.0 (12-20-2026)
 
 #### Performance
