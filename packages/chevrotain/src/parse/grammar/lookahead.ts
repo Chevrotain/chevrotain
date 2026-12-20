@@ -17,12 +17,14 @@ import {
   RepetitionWithSeparator,
 } from "@chevrotain/gast";
 import {
+  AlternationLookahead,
   BaseParser,
   IOrAlt,
   IProduction,
   IProductionWithOccurrence,
   LookaheadProductionType,
   LookaheadSequence,
+  OptionalLookahead,
   Rule,
   TokenType,
 } from "@chevrotain/types";
@@ -92,8 +94,7 @@ export function buildLookaheadFuncForOr(
   maxLookahead: number,
   hasPredicates: boolean,
   dynamicTokensEnabled: boolean,
-  laFuncBuilder: Function,
-): (orAlts?: IOrAlt<any>[]) => number | undefined {
+): AlternationLookahead {
   const lookAheadPaths = getLookaheadPathsForOr(
     occurrence,
     ruleGrammar,
@@ -104,7 +105,7 @@ export function buildLookaheadFuncForOr(
     ? tokenStructuredMatcherNoCategories
     : tokenStructuredMatcher;
 
-  return laFuncBuilder(
+  return buildAlternativesLookAheadFunc(
     lookAheadPaths,
     hasPredicates,
     tokenMatcher,
@@ -121,8 +122,6 @@ export function buildLookaheadFuncForOr(
  *
  *  The optional '(DE)?' should only be entered if we see 'DE'. a single Token 'D' is not sufficient to distinguish between the two
  *  alternatives.
- *
- *  @returns A Lookahead function which will return true IFF the parser should parse the Optional production.
  */
 export function buildLookaheadFuncForOptionalProd(
   occurrence: number,
@@ -130,12 +129,7 @@ export function buildLookaheadFuncForOptionalProd(
   k: number,
   dynamicTokensEnabled: boolean,
   prodType: PROD_TYPE,
-  lookaheadBuilder: (
-    lookAheadSequence: LookaheadSequence,
-    tokenMatcher: TokenMatcher,
-    dynamicTokensEnabled: boolean,
-  ) => () => boolean,
-): () => boolean {
+): OptionalLookahead {
   const lookAheadPaths = getLookaheadPathsForOptionalProd(
     occurrence,
     ruleGrammar,
@@ -147,7 +141,7 @@ export function buildLookaheadFuncForOptionalProd(
     ? tokenStructuredMatcherNoCategories
     : tokenStructuredMatcher;
 
-  return lookaheadBuilder(
+  return buildSingleAlternativeLookaheadFunction(
     lookAheadPaths[0],
     tokenMatcher,
     dynamicTokensEnabled,
@@ -161,7 +155,7 @@ export function buildAlternativesLookAheadFunc(
   hasPredicates: boolean,
   tokenMatcher: TokenMatcher,
   dynamicTokensEnabled: boolean,
-): (orAlts: IOrAlt<any>[]) => number | undefined {
+): AlternationLookahead {
   const numOfAlts = alts.length;
   const areAllOneTokenLookahead = alts.every((currAlt) => {
     return currAlt.every((currPath) => {
@@ -222,7 +216,7 @@ export function buildAlternativesLookAheadFunc(
       return currAlt.flat();
     });
 
-    const choiceToAlt = singleTokenAlts.reduce(
+    return singleTokenAlts.reduce(
       (result, currAlt, idx) => {
         currAlt.forEach((currTokType) => {
           if (!(currTokType.tokenTypeIdx! in result)) {
@@ -238,14 +232,6 @@ export function buildAlternativesLookAheadFunc(
       },
       {} as Record<number, number>,
     );
-
-    /**
-     * @returns {number} - The chosen alternative index
-     */
-    return function (this: BaseParser): number {
-      const nextToken = this.LA_FAST(1);
-      return choiceToAlt[nextToken.tokenTypeIdx];
-    };
   } else {
     // optimized lookahead without needing to check the predicates at all.
     // this causes code duplication which is intentional to improve performance.
@@ -284,7 +270,7 @@ export function buildSingleAlternativeLookaheadFunction(
   alt: LookaheadSequence,
   tokenMatcher: TokenMatcher,
   dynamicTokensEnabled: boolean,
-): () => boolean {
+): OptionalLookahead {
   const areAllOneTokenLookahead = alt.every((currPath) => {
     return currPath.length === 1;
   });
@@ -298,14 +284,9 @@ export function buildSingleAlternativeLookaheadFunction(
 
     if (
       singleTokensTypes.length === 1 &&
-      (<any>singleTokensTypes[0]).categoryMatches.length === 0
+      singleTokensTypes[0].categoryMatches!.length === 0
     ) {
-      const expectedTokenType = singleTokensTypes[0];
-      const expectedTokenUniqueKey = (<any>expectedTokenType).tokenTypeIdx;
-
-      return function (this: BaseParser): boolean {
-        return this.LA_FAST(1).tokenTypeIdx === expectedTokenUniqueKey;
-      };
+      return singleTokensTypes[0].tokenTypeIdx!;
     } else {
       const choiceToAlt = singleTokensTypes.reduce(
         (result, currTokType, idx) => {
@@ -318,10 +299,7 @@ export function buildSingleAlternativeLookaheadFunction(
         [] as boolean[],
       );
 
-      return function (this: BaseParser): boolean {
-        const nextToken = this.LA_FAST(1);
-        return choiceToAlt[nextToken.tokenTypeIdx] === true;
-      };
+      return choiceToAlt;
     }
   } else {
     return function (this: BaseParser): boolean {

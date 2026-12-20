@@ -1,7 +1,9 @@
 import { DEFAULT_PARSER_CONFIG } from "../parser.js";
 import {
+  AlternationLookahead,
   ILookaheadStrategy,
   IParserConfig,
+  OptionalLookahead,
   OptionalProductionType,
 } from "@chevrotain/types";
 import { MixedInParser } from "./parser_traits.js";
@@ -26,12 +28,12 @@ export class LooksAhead {
   // Optimization: Most rules use the same few occurrence indexes, especially zero.
   // Indexing by occurrence first allocates fewer row arrays in typical grammars.
   // Repeated lookups across rules can hit the same row, which may improve locality.
-  orCache: Function[][];
-  optionCache: Function[][];
-  manyCache: Function[][];
-  atLeastOneCache: Function[][];
-  manySepCache: Function[][];
-  atLeastOneSepCache: Function[][];
+  orCache: AlternationLookahead[][];
+  optionCache: OptionalLookahead[][];
+  manyCache: OptionalLookahead[][];
+  atLeastOneCache: OptionalLookahead[][];
+  manySepCache: OptionalLookahead[][];
+  atLeastOneSepCache: OptionalLookahead[][];
   dynamicTokensEnabled: boolean;
   lookaheadStrategy: ILookaheadStrategy;
 
@@ -147,7 +149,7 @@ export class LooksAhead {
     this: MixedInParser,
     rule: Rule,
     prodOccurrence: number,
-    methodCache: Function[][],
+    methodCache: OptionalLookahead[][],
     prodType: OptionalProductionType,
     prodMaxLookahead: number | undefined,
     dslMethodName: string,
@@ -240,4 +242,19 @@ export function collectMethods(rule: Rule): {
   // avoid uncleaned references
   collectorVisitor.reset();
   return <any>dslMethods;
+}
+
+export function matchesOptionalLookahead(
+  parser: MixedInParser,
+  lookahead: OptionalLookahead,
+): boolean {
+  // Generic lookahead delegates to the strategy's function.
+  if (typeof lookahead === "function") return lookahead.call(parser);
+
+  // Optimized single-token lookahead avoids the function call by comparing
+  // a token ID or looking it up in a boolean array.
+  const nextTokenTypeIdx = parser.LA_FAST(1).tokenTypeIdx;
+  return typeof lookahead === "number"
+    ? nextTokenTypeIdx === lookahead
+    : lookahead[nextTokenTypeIdx] === true;
 }
