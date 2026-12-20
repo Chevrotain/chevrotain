@@ -1,6 +1,6 @@
 {
   "name": "@chevrotain/regexp-to-ast",
-  "version": "13.5.0",
+  "version": "13.6.0",
   "description": "Parses a Regular Expression and outputs an AST",
   "keywords": [
     "regExp",
