@@ -9,26 +9,59 @@ const target = z
   .refine(targetType, "Expected local, latest, or an exact npm version");
 const positiveInt = z.int().positive();
 export const grammarNames = Object.keys(grammars) as (keyof typeof grammars)[];
+// The ECMA5 grammar uses Acorn for tokenization, so it cannot measure Chevrotain lexer performance.
+export const lexerGrammarNames = grammarNames.filter(
+  (name) => name !== "ecma5",
+);
+const parserSettings = {
+  outputCst: z.boolean().optional(),
+  recoveryEnabled: z.boolean().optional(),
+};
 const common = z.strictObject({
   baseline: target,
   candidate: target,
   grammar: z.enum(["all", ...grammarNames]).default("all"),
-  outputCst: z.boolean().default(false),
-  recoveryEnabled: z.boolean().default(false),
+  ...parserSettings,
+  parser: z.strictObject(parserSettings).default({}),
+  lexer: z
+    .strictObject({
+      positionTracking: z
+        .enum(["onlyOffset", "onlyStart", "full"])
+        .default("onlyOffset"),
+    })
+    .prefault({}),
   rounds: positiveInt.multipleOf(
     2,
     "Use an even number of rounds so each target runs first equally often.",
   ),
 });
-const optionsSchema = z.discriminatedUnion("scenario", [
-  common.extend({ scenario: z.literal("parser-init") }),
-  common.extend({
-    scenario: z.literal("parser"),
-    warmupMs: positiveInt,
-    batchMs: positiveInt,
-    batches: positiveInt,
-  }),
-]);
+const optionsSchema = z
+  .discriminatedUnion("scenario", [
+    common.extend({ scenario: z.literal("parser-init") }),
+    common.extend({
+      scenario: z.enum(["parser", "lexer"]),
+      warmupMs: positiveInt,
+      batchMs: positiveInt,
+      batches: positiveInt,
+    }),
+  ])
+  .refine(
+    ({ scenario, grammar }) => scenario !== "lexer" || grammar !== "ecma5",
+    "ECMA5 uses Acorn. Choose JSON or CSS for the Chevrotain lexer.",
+  )
+  .refine(
+    ({ outputCst, recoveryEnabled, parser }) =>
+      (outputCst === undefined || parser.outputCst === undefined) &&
+      (recoveryEnabled === undefined || parser.recoveryEnabled === undefined),
+    "Duplicate parser setting at the top level and in parser",
+  )
+  .transform(({ outputCst, recoveryEnabled, parser, ...options }) => ({
+    ...options,
+    parser: {
+      outputCst: parser.outputCst ?? outputCst ?? false,
+      recoveryEnabled: parser.recoveryEnabled ?? recoveryEnabled ?? false,
+    },
+  }));
 
 export type Options = z.infer<typeof optionsSchema>;
 export type RunOptions = Options & { grammar: keyof typeof grammars };
@@ -46,7 +79,12 @@ function command() {
       `Input grammar: ${grammarNames.join(", ")} or all (default)`,
       once,
     )
-    .option("--scenario <parser|parser-init>", "Benchmark scenario", once)
+    .option("--scenario <lexer|parser|parser-init>", "Benchmark scenario", once)
+    .option(
+      "--position-tracking <mode>",
+      "Lexer: onlyOffset, onlyStart, or full",
+      once,
+    )
     .option("--output-cst", "Build a concrete syntax tree", once)
     .option("--recovery-enabled", "Enable parser error recovery", once)
     .option("--rounds <n>", "Even number of paired rounds", numeric)
@@ -82,5 +120,6 @@ export async function parseOptions(args: string[]): Promise<Options> {
     const module = await import(pathToFileURL(config).href);
     return optionsSchema.parse(module.default);
   }
-  return optionsSchema.parse(values);
+  const { positionTracking, ...options } = values;
+  return optionsSchema.parse({ ...options, lexer: { positionTracking } });
 }

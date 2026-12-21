@@ -6,7 +6,7 @@ import type { Options, Pair, Target } from "../types.ts";
 export const sampleLabel = "batches";
 
 export function formatTiming(
-  options: Extract<Options, { scenario: "parser" }>,
+  options: Exclude<Options, { scenario: "parser-init" }>,
 ) {
   return `- Warmup: ${options.warmupMs} ms per process\n- Batches: ${options.batches} × ${options.batchMs} ms per process`;
 }

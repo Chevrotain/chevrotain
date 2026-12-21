@@ -11,9 +11,9 @@ export function summarize(pairs: Pair[], scenario: Options["scenario"]) {
   const baseline = pairs.map((p) => time(p.baseline));
   const candidate = pairs.map((p) => time(p.candidate));
   const changes = baseline.map((ms, i) =>
-    scenario === "parser"
-      ? 100 * (ms / candidate[i] - 1)
-      : (100 * (ms - candidate[i])) / ms,
+    scenario === "parser-init"
+      ? (100 * (ms - candidate[i])) / ms
+      : 100 * (ms / candidate[i] - 1),
   );
   const seed = 42,
     samples = 10000;

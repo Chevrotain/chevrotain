@@ -1,8 +1,25 @@
-import type { Batch, RunOptions } from "./types.ts";
+import type { Batch, Measurements, RunOptions } from "./types.ts";
+
+export const progressSuffix = " | Batches: ";
+
+export function validMeasurements(samples: Measurements, options: RunOptions) {
+  return (
+    options.scenario !== "parser-init" &&
+    Array.isArray(samples) &&
+    samples.length === options.batches &&
+    samples.every(
+      ({ count, elapsedMs }) =>
+        Number.isInteger(count) &&
+        count > 0 &&
+        Number.isFinite(elapsedMs) &&
+        elapsedMs >= options.batchMs,
+    )
+  );
+}
 
 export function measure(
   operation: () => void,
-  options: Extract<RunOptions, { scenario: "parser" }>,
+  options: Exclude<RunOptions, { scenario: "parser-init" }>,
 ) {
   function batch(duration: number): Batch {
     let count = 0;

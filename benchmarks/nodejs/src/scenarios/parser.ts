@@ -1,30 +1,10 @@
 import assert from "node:assert/strict";
-import { hash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import type { grammars } from "@chevrotain/benchmark-grammars";
 import { measure } from "../measurement.ts";
-import type { Measurements, RunOptions } from "../types.ts";
+import type { RunOptions } from "../types.ts";
+import { fingerprintOutput, type Grammar } from "./output.ts";
 
-export const progressSuffix = " | Batches: ";
-
-export function validMeasurements(samples: Measurements, options: RunOptions) {
-  return (
-    options.scenario === "parser" &&
-    Array.isArray(samples) &&
-    samples.length === options.batches &&
-    samples.every(
-      ({ count, elapsedMs }) =>
-        Number.isInteger(count) &&
-        count > 0 &&
-        Number.isFinite(elapsedMs) &&
-        elapsedMs >= options.batchMs,
-    )
-  );
-}
-
-export type Grammar = ReturnType<
-  (typeof grammars)[RunOptions["grammar"]]["createGrammar"]
->;
+export { progressSuffix, validMeasurements } from "../measurement.ts";
 
 export function checkOutput(
   parser: InstanceType<Grammar["Parser"]>,
@@ -42,16 +22,7 @@ export function checkOutput(
   if (outputCst) assert.equal(tree?.name, parser.rootRuleName);
   else assert.equal(tree, undefined);
 
-  // Compare public token content, independent of runtime-specific token IDs.
-  const normalized = JSON.stringify({ tokens, tree }, (_, value) =>
-    value?.tokenType
-      ? [value.tokenType.name, value.image, value.startOffset, value.endOffset]
-      : value,
-  );
-  const fingerprint = hash("sha256", normalized);
-  if (expected !== undefined)
-    assert.equal(fingerprint, expected, "Parser output changed");
-  return { tokens, fingerprint };
+  return { tokens, fingerprint: fingerprintOutput({ tokens, tree }, expected) };
 }
 
 export function run(
@@ -66,7 +37,7 @@ export function run(
     parser,
     lexer,
     inputPath,
-    options.outputCst,
+    options.parser.outputCst,
     expected,
   );
   if (expected === undefined) return fingerprint;

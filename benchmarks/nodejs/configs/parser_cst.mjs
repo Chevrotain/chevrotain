@@ -1,3 +1,3 @@
 import parser from "./parser.mjs";
 
-export default { ...parser, outputCst: true };
+export default { ...parser, parser: { outputCst: true } };

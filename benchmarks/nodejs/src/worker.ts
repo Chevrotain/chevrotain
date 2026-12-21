@@ -16,8 +16,9 @@ const { target, options, inputPath, expected }: WorkerRequest = JSON.parse(
 const runtime = await import(pathToFileURL(target.bundle).href);
 const grammar = grammars[options.grammar].createGrammar(
   runtime,
-  options.outputCst,
-  options.recoveryEnabled,
+  options.parser.outputCst,
+  options.parser.recoveryEnabled,
+  options.lexer,
 );
 const result = scenarios[options.scenario].run(
   grammar,

@@ -1,5 +1,6 @@
 import type { Measurements, RunOptions } from "../types.ts";
-import { checkOutput, type Grammar } from "./parser.ts";
+import type { Grammar } from "./output.ts";
+import { checkOutput } from "./parser.ts";
 
 export const progressSuffix = "\n";
 
@@ -24,7 +25,7 @@ export function run(
     parser,
     lexer,
     inputPath,
-    options.outputCst,
+    options.parser.outputCst,
     expected,
   );
   return expected === undefined ? fingerprint : { coldMs };

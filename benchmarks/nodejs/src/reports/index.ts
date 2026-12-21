@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { packageDir } from "../targets/resolve.ts";
 import { summarize } from "../statistics.ts";
 import type { Options, Pair, RunOptions, Target } from "../types.ts";
-import * as parserReport from "./parser.ts";
+import * as throughputReport from "./throughput.ts";
 import * as initReport from "./parser_init.ts";
 
 interface Result {
@@ -17,7 +17,7 @@ function formatResult(
   targets: Record<"baseline" | "candidate", Target>,
   scenario: Options["scenario"],
 ) {
-  const formatter = scenario === "parser-init" ? initReport : parserReport;
+  const formatter = scenario === "parser-init" ? initReport : throughputReport;
   const summary = summarize(pairs, scenario);
   const range = summary.ci95.map((n) => `${n.toFixed(3)}%`).join(" to ");
   const overview = [
@@ -49,15 +49,20 @@ export function report(
     formatResult(result, targets, options.scenario),
   );
   const { bootstrap } = sections[0];
-  const recovery = options.recoveryEnabled ? "enabled" : "disabled";
-  const parser = options.outputCst ? "CstParser" : "EmbeddedActionsParser";
-  const title = `# Parser benchmark: ${options.scenario} (${parser}, recovery ${recovery})`;
+  const recovery = options.parser.recoveryEnabled ? "enabled" : "disabled";
+  const parser = options.parser.outputCst
+    ? "CstParser"
+    : "EmbeddedActionsParser";
+  const title =
+    options.scenario === "lexer"
+      ? `# Lexer benchmark (position tracking: ${options.lexer.positionTracking})`
+      : `# Parser benchmark: ${options.scenario} (${parser}, recovery ${recovery})`;
   const elapsedSeconds = (performance.now() - start) / 1000;
   const duration = `Total time: ${elapsedSeconds.toFixed(1)} s`;
   const timing =
     options.scenario === "parser-init"
       ? initReport.timing
-      : parserReport.formatTiming(options);
+      : throughputReport.formatTiming(options);
   const dir = join(packageDir, "results");
   mkdirSync(dir, { recursive: true });
   const path = join(

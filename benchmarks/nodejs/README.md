@@ -4,6 +4,12 @@ Compare two Chevrotain builds.
 
 ## Scenarios
 
+### `lexer` — Throughput
+
+This scenario measures how many documents the Chevrotain lexer tokenizes per second. The benchmark reads the input and constructs the lexer before it starts the timer.
+
+For this scenario, `--grammar all` selects JSON and CSS. The ECMA5 grammar uses Acorn for tokenization.
+
 ### `parser` — Throughput
 
 This scenario measures how many documents a parser processes per second. The benchmark reuses the parser and tokens, so it excludes parser construction and lexing.
@@ -21,6 +27,7 @@ From the repository root, run these commands to compare the latest npm release w
 ```sh
 bun install
 cd benchmarks/nodejs
+bun run bench:lexer
 bun run bench:parser
 bun run bench:parser-init
 ```
@@ -28,11 +35,26 @@ bun run bench:parser-init
 - See [package.json](package.json) for presets and [configs/](configs/) for their configurations.
 - Run `bun run benchmark --help` to see the CLI options.
 
+## Configuration
+
+The optional `lexer` and `parser` sections have these defaults:
+
+```js
+const defaults = {
+  lexer: { positionTracking: "onlyOffset" },
+  parser: { outputCst: false, recoveryEnabled: false },
+};
+```
+
+For JSON and CSS, `lexer.positionTracking` also accepts `onlyStart` and `full`. The CLI option is `--position-tracking`.
+
+Existing configurations can keep `outputCst` and `recoveryEnabled` at the top level. Specify each option only once.
+
 ## Read the results
 
 The benchmark prints the path to a Markdown report in `results/`. Each grammar has a separate section.
 
-- **Throughput:** Higher **Ops/s** is faster. A **Relative** value of 107% means the candidate parses 7% more documents per second than the baseline.
+- **Throughput:** Higher **Ops/s** is faster. A **Relative** value of 107% means the candidate processes 7% more documents per second than the baseline.
 - **Initialization:** Lower **ms/instance** is faster. A **Time reduction** of 7% means the candidate takes 7% less time.
 - **Candidate wins:** 5/6 means the candidate ran faster in five of six rounds. Ties do not count as wins.
 

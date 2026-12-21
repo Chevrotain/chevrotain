@@ -1,5 +1,10 @@
 import { CommanderError } from "commander";
-import { grammarNames, parseOptions, usage } from "./arguments.ts";
+import {
+  grammarNames,
+  lexerGrammarNames,
+  parseOptions,
+  usage,
+} from "./arguments.ts";
 import { resolveTargets } from "./targets/resolve.ts";
 import { run } from "./runner.ts";
 import { report } from "./reports/index.ts";
@@ -12,7 +17,9 @@ try {
     throw Error(`${error.message}\n${usage}`);
   });
   const targets = await resolveTargets(options);
-  const selected = options.grammar === "all" ? grammarNames : [options.grammar];
+  const available =
+    options.scenario === "lexer" ? lexerGrammarNames : grammarNames;
+  const selected = options.grammar === "all" ? available : [options.grammar];
   const results = [];
   for (const grammar of selected) {
     const pairs = await run({ ...options, grammar }, targets);
