@@ -10,6 +10,7 @@
     "bench:calibration": "node ./src/cli.ts --config ./configs/parser_calibration.mjs",
     "bench:lexer": "node ./src/cli.ts --config ./configs/lexer.mjs",
     "bench:parser": "node ./src/cli.ts --config ./configs/parser.mjs",
+    "bench:parser-llk-vs-llstar": "node ./src/cli.ts --config ./configs/parser_llk_vs_llstar.mjs",
     "bench:parser-cst": "node ./src/cli.ts --config ./configs/parser_cst.mjs",
     "bench:parser-init": "node ./src/cli.ts --config ./configs/parser_init.mjs",
     "bench:parser-init:calibration": "node ./src/cli.ts --config ./configs/parser_init_calibration.mjs",
@@ -23,6 +24,7 @@
   },
   "dependencies": {
     "@chevrotain/benchmark-grammars": "workspace:*",
+    "chevrotain-allstar": "0.5.1",
     "commander": "14.0.3",
     "d3-array": "3.2.4",
     "d3-random": "3.0.1",

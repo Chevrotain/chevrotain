@@ -39,6 +39,7 @@
       "name": "@chevrotain/nodejs-benchmark",
       "dependencies": {
         "@chevrotain/benchmark-grammars": "workspace:*",
+        "chevrotain-allstar": "0.5.1",
         "commander": "14.0.3",
         "d3-array": "3.2.4",
         "d3-random": "3.0.1",

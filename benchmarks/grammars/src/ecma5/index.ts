@@ -11,11 +11,11 @@ export const input = {
 export function createGrammar(
   runtime: typeof Chevrotain,
   outputCst: boolean,
-  recoveryEnabled: boolean,
+  parserConfig: Chevrotain.IParserConfig,
 ) {
   const vocabulary = createVocabulary(runtime);
   return {
     lexer: createLexer(vocabulary),
-    Parser: defineParser(runtime, vocabulary, outputCst, recoveryEnabled),
+    Parser: defineParser(runtime, vocabulary, outputCst, parserConfig),
   };
 }

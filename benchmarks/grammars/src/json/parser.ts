@@ -5,7 +5,7 @@ export function defineParser(
   runtime: typeof Chevrotain,
   vocabulary: ReturnType<typeof createVocabulary>,
   outputCst: boolean,
-  recoveryEnabled: boolean,
+  parserConfig: Chevrotain.IParserConfig,
 ) {
   const {
     StringLiteral,
@@ -37,7 +37,7 @@ export function defineParser(
     declare c1: Chevrotain.IOrAlt<void>[] | undefined;
 
     constructor() {
-      super(tokens, { maxLookahead: 2, recoveryEnabled });
+      super(tokens, { maxLookahead: 2, ...parserConfig });
       const $ = this;
       $.RULE(this.rootRuleName, () => {
         $.OR([

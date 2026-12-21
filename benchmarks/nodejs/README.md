@@ -1,6 +1,6 @@
 # Node.js benchmarks
 
-Compare two Chevrotain builds.
+Compare two Chevrotain builds or two lookahead strategies.
 
 ## Scenarios
 
@@ -34,6 +34,16 @@ bun run bench:parser-init
 
 - See [package.json](package.json) for presets and [configs/](configs/) for their configurations.
 - Run `bun run benchmark --help` to see the CLI options.
+
+## Compare lookahead strategies
+
+From `benchmarks/nodejs`, run `bun run bench:parser-llk-vs-llstar`.
+
+The benchmark compares the default `LL(k)` strategy with `LL(*)` from `chevrotain-allstar` on the same local build.
+Both parsers use the same JSON, CSS, and ECMA5 inputs.
+These grammars work with bounded lookahead.
+
+If **Relative** exceeds 100%, `LL(*)` processed more documents per second than `LL(k)`.
 
 ## Configuration
 

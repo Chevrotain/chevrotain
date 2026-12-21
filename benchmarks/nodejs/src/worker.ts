@@ -14,10 +14,21 @@ const { target, options, inputPath, expected }: WorkerRequest = JSON.parse(
   process.argv[2],
 );
 const runtime = await import(pathToFileURL(target.bundle).href);
-const grammar = grammars[options.grammar].createGrammar(
+const { createGrammar } = grammars[options.grammar];
+const parserConfig: Parameters<typeof createGrammar>[2] = {
+  recoveryEnabled: options.parser.recoveryEnabled,
+};
+let diagnostics = 0;
+if (target.llStar) {
+  const { LLStarLookaheadStrategy } = await import("chevrotain-allstar");
+  parserConfig.lookaheadStrategy = new LLStarLookaheadStrategy({
+    logging: () => diagnostics++,
+  });
+}
+const grammar = createGrammar(
   runtime,
   options.parser.outputCst,
-  options.parser.recoveryEnabled,
+  parserConfig,
   options.lexer,
 );
 const result = scenarios[options.scenario].run(
@@ -26,4 +37,9 @@ const result = scenarios[options.scenario].run(
   inputPath,
   expected,
 );
+if (expected === undefined && diagnostics) {
+  console.error(
+    `[benchmark] ${options.grammar}: ${diagnostics} LL(*) warnings`,
+  );
+}
 console.log(JSON.stringify(result));

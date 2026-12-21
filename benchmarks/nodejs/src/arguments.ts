@@ -40,11 +40,20 @@ const optionsSchema = z
     common.extend({ scenario: z.literal("parser-init") }),
     common.extend({
       scenario: z.enum(["parser", "lexer"]),
+      compareLookahead: z.boolean().optional(),
       warmupMs: positiveInt,
       batchMs: positiveInt,
       batches: positiveInt,
     }),
   ])
+  .refine(
+    (options) =>
+      !("compareLookahead" in options && options.compareLookahead) ||
+      (options.scenario === "parser" &&
+        options.baseline === "local" &&
+        options.candidate === "local"),
+    "Lookahead comparisons require the parser scenario and two local targets.",
+  )
   .refine(
     ({ scenario, grammar }) => scenario !== "lexer" || grammar !== "ecma5",
     "ECMA5 uses Acorn. Choose JSON or CSS for the Chevrotain lexer.",

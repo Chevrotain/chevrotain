@@ -3,6 +3,7 @@ export type { Options, RunOptions } from "./arguments.ts";
 export interface Target {
   id: string;
   bundle: string;
+  llStar?: boolean;
 }
 
 export interface Batch {

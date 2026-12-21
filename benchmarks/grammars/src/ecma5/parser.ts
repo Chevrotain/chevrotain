@@ -6,7 +6,7 @@ export function defineParser(
   runtime: typeof Chevrotain,
   t: ReturnType<typeof createVocabulary>,
   outputCst: boolean,
-  recoveryEnabled: boolean,
+  parserConfig: Chevrotain.IParserConfig,
 ) {
   const Parser = (
     outputCst ? runtime.CstParser : runtime.EmbeddedActionsParser
@@ -83,7 +83,7 @@ export function defineParser(
     declare SourceElements: () => void;
 
     constructor() {
-      super(t, { maxLookahead: 2, recoveryEnabled });
+      super(t, { maxLookahead: 2, ...parserConfig });
       const $ = this;
       $.RULE("PrimaryExpression", () => {
         $.OR(

@@ -1,4 +1,5 @@
 import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { valid as semverValid } from "semver";
 import type { Options, Target } from "../types.ts";
 import { build, localBundle } from "./local.ts";
@@ -28,7 +29,21 @@ async function resolveTarget(id: string): Promise<Target> {
   }
 }
 
-export async function resolveTargets({ baseline, candidate }: Options) {
+export async function resolveTargets(options: Options) {
+  let { baseline, candidate } = options;
+  if (options.scenario === "parser" && options.compareLookahead) {
+    build(root);
+    // Both strategies use the local workspace build. Allstar imports "chevrotain"
+    // independently, so its instanceof checks rely on resolving the same GAST classes.
+    const bundle = fileURLToPath(import.meta.resolve("chevrotain"));
+    console.log(
+      "[benchmark] LL(k) vs LL(*): using Chevrotain from the monorepo workspace",
+    );
+    return {
+      baseline: { id: "LL(k)", bundle },
+      candidate: { id: "LL(*)", bundle, llStar: true },
+    };
+  }
   if (baseline === "latest" || candidate === "latest") {
     const version = await latestNpmVersion();
     if (baseline === "latest") baseline = version;
