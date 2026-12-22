@@ -54,6 +54,20 @@ export function defineParser(
   const tokens = Object.values(vocabulary);
   class CssParser extends Parser {
     readonly rootRuleName = "stylesheet";
+    private contentsAlternatives?: Chevrotain.IOrAlt<void>[];
+    private cdcCdoAlternatives?: Chevrotain.IOrAlt<void>[];
+    private importAlternatives?: Chevrotain.IOrAlt<void>[];
+    private operatorAlternatives?: Chevrotain.IOrAlt<void>[];
+    private combinatorAlternatives?: Chevrotain.IOrAlt<void>[];
+    private unaryOperatorAlternatives?: Chevrotain.IOrAlt<void>[];
+    private selectorAlternatives?: Chevrotain.IOrAlt<void>[];
+    private selectorSuffixAlternatives?: Chevrotain.IOrAlt<void>[];
+    private elementNameAlternatives?: Chevrotain.IOrAlt<void>[];
+    private attributeOperatorAlternatives?: Chevrotain.IOrAlt<void>[];
+    private attributeValueAlternatives?: Chevrotain.IOrAlt<void>[];
+    private pseudoAlternatives?: Chevrotain.IOrAlt<void>[];
+    private termAlternatives?: Chevrotain.IOrAlt<void>[];
+
     declare stylesheet: () => Chevrotain.CstNode | undefined;
     readonly parse;
     declare charsetHeader: () => void;
@@ -104,24 +118,33 @@ export function defineParser(
         $.CONSUME(SemiColon);
       });
       $.RULE("contents", () => {
-        $.OR([
-          { ALT: () => $.SUBRULE($.ruleset) },
-          { ALT: () => $.SUBRULE($.media) },
-          { ALT: () => $.SUBRULE($.page) },
-        ]);
+        $.OR(
+          ($.contentsAlternatives ||= [
+            { ALT: () => $.SUBRULE($.ruleset) },
+            { ALT: () => $.SUBRULE($.media) },
+            { ALT: () => $.SUBRULE($.page) },
+          ]),
+        );
         $.SUBRULE3($.cdcCdo);
       });
       $.RULE("cdcCdo", () => {
         $.MANY(() => {
-          $.OR([{ ALT: () => $.CONSUME(Cdo) }, { ALT: () => $.CONSUME(Cdc) }]);
+          $.OR(
+            ($.cdcCdoAlternatives ||= [
+              { ALT: () => $.CONSUME(Cdo) },
+              { ALT: () => $.CONSUME(Cdc) },
+            ]),
+          );
         });
       });
       $.RULE("cssImport", () => {
         $.CONSUME(ImportSym);
-        $.OR([
-          { ALT: () => $.CONSUME(StringLiteral) },
-          { ALT: () => $.CONSUME(Uri) },
-        ]);
+        $.OR(
+          ($.importAlternatives ||= [
+            { ALT: () => $.CONSUME(StringLiteral) },
+            { ALT: () => $.CONSUME(Uri) },
+          ]),
+        );
         $.OPTION(() => $.SUBRULE($.media_list));
         $.CONSUME(SemiColon);
       });
@@ -157,19 +180,28 @@ export function defineParser(
         $.CONSUME(Ident);
       });
       $.RULE("operator", () => {
-        $.OR([
-          { ALT: () => $.CONSUME(Slash) },
-          { ALT: () => $.CONSUME(Comma) },
-        ]);
+        $.OR(
+          ($.operatorAlternatives ||= [
+            { ALT: () => $.CONSUME(Slash) },
+            { ALT: () => $.CONSUME(Comma) },
+          ]),
+        );
       });
       $.RULE("combinator", () => {
-        $.OR([
-          { ALT: () => $.CONSUME(Plus) },
-          { ALT: () => $.CONSUME(GreaterThan) },
-        ]);
+        $.OR(
+          ($.combinatorAlternatives ||= [
+            { ALT: () => $.CONSUME(Plus) },
+            { ALT: () => $.CONSUME(GreaterThan) },
+          ]),
+        );
       });
       $.RULE("unary_operator", () => {
-        $.OR([{ ALT: () => $.CONSUME(Minus) }, { ALT: () => $.CONSUME(Plus) }]);
+        $.OR(
+          ($.unaryOperatorAlternatives ||= [
+            { ALT: () => $.CONSUME(Minus) },
+            { ALT: () => $.CONSUME(Plus) },
+          ]),
+        );
       });
       $.RULE("property", () => {
         $.CONSUME(Ident);
@@ -186,63 +218,78 @@ export function defineParser(
         });
       });
       $.RULE("simple_selector", () => {
-        $.OR([
-          {
-            ALT: () => {
-              $.SUBRULE($.element_name);
-              $.MANY(() => $.SUBRULE($.simple_selector_suffix));
+        $.OR(
+          ($.selectorAlternatives ||= [
+            {
+              ALT: () => {
+                $.SUBRULE($.element_name);
+                $.MANY(() => $.SUBRULE($.simple_selector_suffix));
+              },
             },
-          },
-          {
-            ALT: () => {
-              $.AT_LEAST_ONE(() => $.SUBRULE2($.simple_selector_suffix));
+            {
+              ALT: () => {
+                $.AT_LEAST_ONE(() => $.SUBRULE2($.simple_selector_suffix));
+              },
             },
-          },
-        ]);
+          ]),
+        );
       });
       $.RULE("simple_selector_suffix", () => {
-        $.OR([
-          { ALT: () => $.CONSUME(Hash) },
-          { ALT: () => $.SUBRULE($.class) },
-          { ALT: () => $.SUBRULE($.attrib) },
-          { ALT: () => $.SUBRULE($.pseudo) },
-        ]);
+        $.OR(
+          ($.selectorSuffixAlternatives ||= [
+            { ALT: () => $.CONSUME(Hash) },
+            { ALT: () => $.SUBRULE($.class) },
+            { ALT: () => $.SUBRULE($.attrib) },
+            { ALT: () => $.SUBRULE($.pseudo) },
+          ]),
+        );
       });
       $.RULE("class", () => {
         $.CONSUME(Dot);
         $.CONSUME(Ident);
       });
       $.RULE("element_name", () => {
-        $.OR([{ ALT: () => $.CONSUME(Ident) }, { ALT: () => $.CONSUME(Star) }]);
+        $.OR(
+          ($.elementNameAlternatives ||= [
+            { ALT: () => $.CONSUME(Ident) },
+            { ALT: () => $.CONSUME(Star) },
+          ]),
+        );
       });
       $.RULE("attrib", () => {
         $.CONSUME(LSquare);
         $.CONSUME(Ident);
         $.OPTION(() => {
-          $.OR([
-            { ALT: () => $.CONSUME(Equals) },
-            { ALT: () => $.CONSUME(Includes) },
-            { ALT: () => $.CONSUME(Dasmatch) },
-          ]);
-          $.OR2([
-            { ALT: () => $.CONSUME2(Ident) },
-            { ALT: () => $.CONSUME(StringLiteral) },
-          ]);
+          $.OR(
+            ($.attributeOperatorAlternatives ||= [
+              { ALT: () => $.CONSUME(Equals) },
+              { ALT: () => $.CONSUME(Includes) },
+              { ALT: () => $.CONSUME(Dasmatch) },
+            ]),
+          );
+          $.OR2(
+            ($.attributeValueAlternatives ||= [
+              { ALT: () => $.CONSUME2(Ident) },
+              { ALT: () => $.CONSUME(StringLiteral) },
+            ]),
+          );
         });
         $.CONSUME(RSquare);
       });
       $.RULE("pseudo", () => {
         $.CONSUME(Colon);
-        $.OR([
-          { ALT: () => $.CONSUME(Ident) },
-          {
-            ALT: () => {
-              $.CONSUME(Func);
-              $.OPTION(() => $.CONSUME2(Ident));
-              $.CONSUME(RParen);
+        $.OR(
+          ($.pseudoAlternatives ||= [
+            { ALT: () => $.CONSUME(Ident) },
+            {
+              ALT: () => {
+                $.CONSUME(Func);
+                $.OPTION(() => $.CONSUME2(Ident));
+                $.CONSUME(RParen);
+              },
             },
-          },
-        ]);
+          ]),
+        );
       });
       $.RULE("declaration", () => {
         $.SUBRULE($.property);
@@ -262,21 +309,23 @@ export function defineParser(
       });
       $.RULE("term", () => {
         $.OPTION(() => $.SUBRULE($.unary_operator));
-        $.OR([
-          { ALT: () => $.CONSUME(Num) },
-          { ALT: () => $.CONSUME(Percentage) },
-          { ALT: () => $.CONSUME(Length) },
-          { ALT: () => $.CONSUME(Ems) },
-          { ALT: () => $.CONSUME(Exs) },
-          { ALT: () => $.CONSUME(Angle) },
-          { ALT: () => $.CONSUME(Time) },
-          { ALT: () => $.CONSUME(Freq) },
-          { ALT: () => $.CONSUME(StringLiteral) },
-          { ALT: () => $.CONSUME(Ident) },
-          { ALT: () => $.CONSUME(Uri) },
-          { ALT: () => $.SUBRULE($.hexcolor) },
-          { ALT: () => $.SUBRULE($.cssFunction) },
-        ]);
+        $.OR(
+          ($.termAlternatives ||= [
+            { ALT: () => $.CONSUME(Num) },
+            { ALT: () => $.CONSUME(Percentage) },
+            { ALT: () => $.CONSUME(Length) },
+            { ALT: () => $.CONSUME(Ems) },
+            { ALT: () => $.CONSUME(Exs) },
+            { ALT: () => $.CONSUME(Angle) },
+            { ALT: () => $.CONSUME(Time) },
+            { ALT: () => $.CONSUME(Freq) },
+            { ALT: () => $.CONSUME(StringLiteral) },
+            { ALT: () => $.CONSUME(Ident) },
+            { ALT: () => $.CONSUME(Uri) },
+            { ALT: () => $.SUBRULE($.hexcolor) },
+            { ALT: () => $.SUBRULE($.cssFunction) },
+          ]),
+        );
       });
       $.RULE("cssFunction", () => {
         $.CONSUME(Func);

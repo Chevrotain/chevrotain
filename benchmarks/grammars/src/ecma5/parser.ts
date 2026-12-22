@@ -16,10 +16,20 @@ export function defineParser(
     readonly rootRuleName = "Program";
     readonly parse;
     private primaryAlternatives?: Chevrotain.IOrAlt<void>[];
+    private arrayLiteralAlternatives?: Chevrotain.IOrAlt<void>[];
+    private propertyAssignmentAlternatives?: Chevrotain.IOrAlt<void>[];
+    private propertyNameAlternatives?: Chevrotain.IOrAlt<void>[];
+    private memberBaseAlternatives?: Chevrotain.IOrAlt<void>[];
+    private memberSuffixAlternatives?: Chevrotain.IOrAlt<void>[];
+    private postfixAlternatives?: Chevrotain.IOrAlt<void>[];
+    private unaryExpressionAlternatives?: Chevrotain.IOrAlt<void>[];
     private unaryAlternatives?: Chevrotain.IOrAlt<void>[];
     private statementAlternatives?: Chevrotain.IOrAlt<void>[];
     private binaryAlternatives?: Chevrotain.IOrAlt<void>[];
     private binaryNoInAlternatives?: Chevrotain.IOrAlt<void>[];
+    private iterationAlternatives?: Chevrotain.IOrAlt<void>[];
+    private tryAlternatives?: Chevrotain.IOrAlt<void>[];
+    private sourceElementAlternatives?: Chevrotain.IOrAlt<void>[];
     declare PrimaryExpression: () => void;
     declare ParenthesisExpression: () => void;
     declare ArrayLiteral: () => void;
@@ -87,15 +97,14 @@ export function defineParser(
       const $ = this;
       $.RULE("PrimaryExpression", () => {
         $.OR(
-          $.primaryAlternatives ||
-            ($.primaryAlternatives = [
-              { ALT: () => $.CONSUME(t.ThisTok) },
-              { ALT: () => $.CONSUME(t.Identifier) },
-              { ALT: () => $.CONSUME(t.AbsLiteral) },
-              { ALT: () => $.SUBRULE($.ArrayLiteral) },
-              { ALT: () => $.SUBRULE($.ObjectLiteral) },
-              { ALT: () => $.SUBRULE($.ParenthesisExpression) },
-            ]),
+          ($.primaryAlternatives ||= [
+            { ALT: () => $.CONSUME(t.ThisTok) },
+            { ALT: () => $.CONSUME(t.Identifier) },
+            { ALT: () => $.CONSUME(t.AbsLiteral) },
+            { ALT: () => $.SUBRULE($.ArrayLiteral) },
+            { ALT: () => $.SUBRULE($.ObjectLiteral) },
+            { ALT: () => $.SUBRULE($.ParenthesisExpression) },
+          ]),
         );
       });
 
@@ -108,10 +117,12 @@ export function defineParser(
       $.RULE("ArrayLiteral", () => {
         $.CONSUME(t.LBracket);
         $.MANY(() => {
-          $.OR([
-            { ALT: () => $.SUBRULE($.ElementList) },
-            { ALT: () => $.SUBRULE($.Elision) },
-          ]);
+          $.OR(
+            ($.arrayLiteralAlternatives ||= [
+              { ALT: () => $.SUBRULE($.ElementList) },
+              { ALT: () => $.SUBRULE($.Elision) },
+            ]),
+          );
         });
         $.CONSUME(t.RBracket);
       });
@@ -146,11 +157,13 @@ export function defineParser(
       });
 
       $.RULE("PropertyAssignment", () => {
-        $.OR([
-          { ALT: () => $.SUBRULE($.RegularPropertyAssignment) },
-          { ALT: () => $.SUBRULE($.GetPropertyAssignment) },
-          { ALT: () => $.SUBRULE($.SetPropertyAssignment) },
-        ]);
+        $.OR(
+          ($.propertyAssignmentAlternatives ||= [
+            { ALT: () => $.SUBRULE($.RegularPropertyAssignment) },
+            { ALT: () => $.SUBRULE($.GetPropertyAssignment) },
+            { ALT: () => $.SUBRULE($.SetPropertyAssignment) },
+          ]),
+        );
       });
 
       $.RULE("RegularPropertyAssignment", () => {
@@ -181,11 +194,13 @@ export function defineParser(
       });
 
       $.RULE("PropertyName", () => {
-        $.OR([
-          { ALT: () => $.CONSUME(t.IdentifierName) },
-          { ALT: () => $.CONSUME(t.StringLiteral) },
-          { ALT: () => $.CONSUME(t.NumericLiteral) },
-        ]);
+        $.OR(
+          ($.propertyNameAlternatives ||= [
+            { ALT: () => $.CONSUME(t.IdentifierName) },
+            { ALT: () => $.CONSUME(t.StringLiteral) },
+            { ALT: () => $.CONSUME(t.NumericLiteral) },
+          ]),
+        );
       });
 
       $.RULE("MemberCallNewExpression", () => {
@@ -193,17 +208,21 @@ export function defineParser(
           $.CONSUME(t.NewTok);
         });
 
-        $.OR([
-          { ALT: () => $.SUBRULE($.PrimaryExpression) },
-          { ALT: () => $.SUBRULE($.FunctionExpression) },
-        ]);
+        $.OR(
+          ($.memberBaseAlternatives ||= [
+            { ALT: () => $.SUBRULE($.PrimaryExpression) },
+            { ALT: () => $.SUBRULE($.FunctionExpression) },
+          ]),
+        );
 
         $.MANY2(() => {
-          $.OR2([
-            { ALT: () => $.SUBRULE($.BoxMemberExpression) },
-            { ALT: () => $.SUBRULE($.DotMemberExpression) },
-            { ALT: () => $.SUBRULE($.Arguments) },
-          ]);
+          $.OR2(
+            ($.memberSuffixAlternatives ||= [
+              { ALT: () => $.SUBRULE($.BoxMemberExpression) },
+              { ALT: () => $.SUBRULE($.DotMemberExpression) },
+              { ALT: () => $.SUBRULE($.Arguments) },
+            ]),
+          );
         });
       });
 
@@ -235,22 +254,24 @@ export function defineParser(
         $.OPTION({
           GATE: this.noLineTerminatorHere,
           DEF: () => {
-            $.OR([
-              { ALT: () => $.CONSUME(t.PlusPlus) },
-              { ALT: () => $.CONSUME(t.MinusMinus) },
-            ]);
+            $.OR(
+              ($.postfixAlternatives ||= [
+                { ALT: () => $.CONSUME(t.PlusPlus) },
+                { ALT: () => $.CONSUME(t.MinusMinus) },
+              ]),
+            );
           },
         });
       });
 
       $.RULE("UnaryExpression", () => {
-        $.OR([
-          { ALT: () => $.SUBRULE($.PostfixExpression) },
-          {
-            ALT: () => {
-              $.OR2(
-                $.unaryAlternatives ||
-                  ($.unaryAlternatives = [
+        $.OR(
+          ($.unaryExpressionAlternatives ||= [
+            { ALT: () => $.SUBRULE($.PostfixExpression) },
+            {
+              ALT: () => {
+                $.OR2(
+                  ($.unaryAlternatives ||= [
                     { ALT: () => $.CONSUME(t.DeleteTok) },
                     { ALT: () => $.CONSUME(t.VoidTok) },
                     { ALT: () => $.CONSUME(t.TypeOfTok) },
@@ -261,35 +282,35 @@ export function defineParser(
                     { ALT: () => $.CONSUME(t.Tilde) },
                     { ALT: () => $.CONSUME(t.Exclamation) },
                   ]),
-              );
-              $.SUBRULE($.UnaryExpression);
+                );
+                $.SUBRULE($.UnaryExpression);
+              },
             },
-          },
-        ]);
+          ]),
+        );
       });
 
       $.RULE("BinaryExpression", () => {
         $.SUBRULE($.UnaryExpression);
         $.MANY(() => {
           $.OR(
-            $.binaryAlternatives ||
-              ($.binaryAlternatives = [
-                { ALT: () => $.CONSUME(t.AbsAssignmentOperator) },
-                { ALT: () => $.CONSUME(t.VerticalBarVerticalBar) },
-                { ALT: () => $.CONSUME(t.AmpersandAmpersand) },
-                { ALT: () => $.CONSUME(t.VerticalBar) },
-                { ALT: () => $.CONSUME(t.Circumflex) },
-                { ALT: () => $.CONSUME(t.Ampersand) },
-                { ALT: () => $.CONSUME(t.AbsEqualityOperator) },
-                { ALT: () => $.CONSUME(t.AbsRelationalOperator) },
-                { ALT: () => $.CONSUME(t.InstanceOfTok) },
-                { ALT: () => $.CONSUME(t.InTok) },
-                { ALT: () => $.CONSUME(t.AbsShiftOperator) },
-                {
-                  ALT: () => $.CONSUME(t.AbsMultiplicativeOperator),
-                },
-                { ALT: () => $.CONSUME(t.AbsAdditiveOperator) },
-              ]),
+            ($.binaryAlternatives ||= [
+              { ALT: () => $.CONSUME(t.AbsAssignmentOperator) },
+              { ALT: () => $.CONSUME(t.VerticalBarVerticalBar) },
+              { ALT: () => $.CONSUME(t.AmpersandAmpersand) },
+              { ALT: () => $.CONSUME(t.VerticalBar) },
+              { ALT: () => $.CONSUME(t.Circumflex) },
+              { ALT: () => $.CONSUME(t.Ampersand) },
+              { ALT: () => $.CONSUME(t.AbsEqualityOperator) },
+              { ALT: () => $.CONSUME(t.AbsRelationalOperator) },
+              { ALT: () => $.CONSUME(t.InstanceOfTok) },
+              { ALT: () => $.CONSUME(t.InTok) },
+              { ALT: () => $.CONSUME(t.AbsShiftOperator) },
+              {
+                ALT: () => $.CONSUME(t.AbsMultiplicativeOperator),
+              },
+              { ALT: () => $.CONSUME(t.AbsAdditiveOperator) },
+            ]),
           );
           $.SUBRULE2($.UnaryExpression);
         });
@@ -299,23 +320,22 @@ export function defineParser(
         $.SUBRULE($.UnaryExpression);
         $.MANY(() => {
           $.OR(
-            $.binaryNoInAlternatives ||
-              ($.binaryNoInAlternatives = [
-                { ALT: () => $.CONSUME(t.AbsAssignmentOperator) },
-                { ALT: () => $.CONSUME(t.VerticalBarVerticalBar) },
-                { ALT: () => $.CONSUME(t.AmpersandAmpersand) },
-                { ALT: () => $.CONSUME(t.VerticalBar) },
-                { ALT: () => $.CONSUME(t.Circumflex) },
-                { ALT: () => $.CONSUME(t.Ampersand) },
-                { ALT: () => $.CONSUME(t.AbsEqualityOperator) },
-                { ALT: () => $.CONSUME(t.AbsRelationalOperator) },
-                { ALT: () => $.CONSUME(t.InstanceOfTok) },
-                { ALT: () => $.CONSUME(t.AbsShiftOperator) },
-                {
-                  ALT: () => $.CONSUME(t.AbsMultiplicativeOperator),
-                },
-                { ALT: () => $.CONSUME(t.AbsAdditiveOperator) },
-              ]),
+            ($.binaryNoInAlternatives ||= [
+              { ALT: () => $.CONSUME(t.AbsAssignmentOperator) },
+              { ALT: () => $.CONSUME(t.VerticalBarVerticalBar) },
+              { ALT: () => $.CONSUME(t.AmpersandAmpersand) },
+              { ALT: () => $.CONSUME(t.VerticalBar) },
+              { ALT: () => $.CONSUME(t.Circumflex) },
+              { ALT: () => $.CONSUME(t.Ampersand) },
+              { ALT: () => $.CONSUME(t.AbsEqualityOperator) },
+              { ALT: () => $.CONSUME(t.AbsRelationalOperator) },
+              { ALT: () => $.CONSUME(t.InstanceOfTok) },
+              { ALT: () => $.CONSUME(t.AbsShiftOperator) },
+              {
+                ALT: () => $.CONSUME(t.AbsMultiplicativeOperator),
+              },
+              { ALT: () => $.CONSUME(t.AbsAdditiveOperator) },
+            ]),
           );
           $.SUBRULE2($.UnaryExpression);
         });
@@ -359,25 +379,24 @@ export function defineParser(
 
       $.RULE("Statement", () => {
         $.OR(
-          $.statementAlternatives ||
-            ($.statementAlternatives = [
-              { ALT: () => $.SUBRULE($.Block), IGNORE_AMBIGUITIES: true },
-              { ALT: () => $.SUBRULE($.VariableStatement) },
-              { ALT: () => $.SUBRULE($.EmptyStatement) },
+          ($.statementAlternatives ||= [
+            { ALT: () => $.SUBRULE($.Block), IGNORE_AMBIGUITIES: true },
+            { ALT: () => $.SUBRULE($.VariableStatement) },
+            { ALT: () => $.SUBRULE($.EmptyStatement) },
 
-              { ALT: () => $.SUBRULE($.LabelledStatement) },
-              { ALT: () => $.SUBRULE($.ExpressionStatement) },
-              { ALT: () => $.SUBRULE($.IfStatement) },
-              { ALT: () => $.SUBRULE($.IterationStatement) },
-              { ALT: () => $.SUBRULE($.ContinueStatement) },
-              { ALT: () => $.SUBRULE($.BreakStatement) },
-              { ALT: () => $.SUBRULE($.ReturnStatement) },
-              { ALT: () => $.SUBRULE($.WithStatement) },
-              { ALT: () => $.SUBRULE($.SwitchStatement) },
-              { ALT: () => $.SUBRULE($.ThrowStatement) },
-              { ALT: () => $.SUBRULE($.TryStatement) },
-              { ALT: () => $.SUBRULE($.DebuggerStatement) },
-            ]),
+            { ALT: () => $.SUBRULE($.LabelledStatement) },
+            { ALT: () => $.SUBRULE($.ExpressionStatement) },
+            { ALT: () => $.SUBRULE($.IfStatement) },
+            { ALT: () => $.SUBRULE($.IterationStatement) },
+            { ALT: () => $.SUBRULE($.ContinueStatement) },
+            { ALT: () => $.SUBRULE($.BreakStatement) },
+            { ALT: () => $.SUBRULE($.ReturnStatement) },
+            { ALT: () => $.SUBRULE($.WithStatement) },
+            { ALT: () => $.SUBRULE($.SwitchStatement) },
+            { ALT: () => $.SUBRULE($.ThrowStatement) },
+            { ALT: () => $.SUBRULE($.TryStatement) },
+            { ALT: () => $.SUBRULE($.DebuggerStatement) },
+          ]),
         );
       });
 
@@ -470,11 +489,13 @@ export function defineParser(
       });
 
       $.RULE("IterationStatement", () => {
-        $.OR([
-          { ALT: () => $.SUBRULE($.DoIteration) },
-          { ALT: () => $.SUBRULE($.WhileIteration) },
-          { ALT: () => $.SUBRULE($.ForIteration) },
-        ]);
+        $.OR(
+          ($.iterationAlternatives ||= [
+            { ALT: () => $.SUBRULE($.DoIteration) },
+            { ALT: () => $.SUBRULE($.WhileIteration) },
+            { ALT: () => $.SUBRULE($.ForIteration) },
+          ]),
+        );
       });
 
       $.RULE("DoIteration", () => {
@@ -500,6 +521,7 @@ export function defineParser(
 
         $.CONSUME(t.ForTok);
         $.CONSUME(t.LParen);
+        // Do not cache: both alternatives update this call's local inPossible flag.
         $.OR([
           {
             ALT: () => {
@@ -529,6 +551,7 @@ export function defineParser(
       });
 
       $.RULE("ForHeaderParts", (inPossible: boolean) => {
+        // Do not cache: the gate must read the current call's inPossible argument.
         $.OR([
           {
             ALT: () => {
@@ -661,17 +684,19 @@ export function defineParser(
         $.CONSUME(t.TryTok);
         $.SUBRULE($.Block);
 
-        $.OR([
-          {
-            ALT: () => {
-              $.SUBRULE($.Catch);
-              $.OPTION(() => {
-                $.SUBRULE($.Finally);
-              });
+        $.OR(
+          ($.tryAlternatives ||= [
+            {
+              ALT: () => {
+                $.SUBRULE($.Catch);
+                $.OPTION(() => {
+                  $.SUBRULE($.Finally);
+                });
+              },
             },
-          },
-          { ALT: () => $.SUBRULE2($.Finally) },
-        ]);
+            { ALT: () => $.SUBRULE2($.Finally) },
+          ]),
+        );
       });
 
       $.RULE("Catch", () => {
@@ -734,13 +759,15 @@ export function defineParser(
 
       $.RULE("SourceElements", () => {
         $.MANY(() => {
-          $.OR([
-            {
-              ALT: () => $.SUBRULE($.FunctionDeclaration),
-              IGNORE_AMBIGUITIES: true,
-            },
-            { ALT: () => $.SUBRULE($.Statement) },
-          ]);
+          $.OR(
+            ($.sourceElementAlternatives ||= [
+              {
+                ALT: () => $.SUBRULE($.FunctionDeclaration),
+                IGNORE_AMBIGUITIES: true,
+              },
+              { ALT: () => $.SUBRULE($.Statement) },
+            ]),
+          );
         });
       });
 

@@ -67,103 +67,63 @@ to the console with details on how to resolve optimization errors.
 
 ## Caching Arrays of Alternatives
 
-The syntax for alternatives (OR) requires creating an array on every **single** invocation.
-For large enough arrays and in rules which are called often, this can cause quite a large performance penalty.
+Each time a rule calls `OR` with an array literal, JavaScript creates the array and its callbacks.
+In a frequently used rule, even two alternatives can make caching worthwhile.
+
+Use a separate field on the parser instance for each `OR` call.
+Declare the field before `performSelfAnalysis()` to keep the parser instance shape stable.
+The `||=` operator creates the array once and reuses it on subsequent calls.
 
 ```javascript
-$.RULE("value", () => {
-  $.OR([
-    // an array with seven alternatives
-    { ALT: () => $.CONSUME(StringLiteral) },
-    { ALT: () => $.CONSUME(NumberLiteral) },
-    { ALT: () => $.SUBRULE($.object) },
-    { ALT: () => $.SUBRULE($.array) },
-    { ALT: () => $.CONSUME(True) },
-    { ALT: () => $.CONSUME(False) },
-    { ALT: () => $.CONSUME(Null) },
+class BooleanParser extends CstParser {
+  booleanAlternatives;
+
+  constructor() {
+    super([True, False]);
+    this.performSelfAnalysis();
+  }
+
+  booleanValue = this.RULE("booleanValue", () => {
+    this.OR(
+      (this.booleanAlternatives ||= [
+        { ALT: () => this.CONSUME(True) },
+        { ALT: () => this.CONSUME(False) },
+      ]),
+    );
+  });
+}
+```
+
+### When to leave alternatives uncached
+
+If an `ALT` or `GATE` callback captures **state** specific to one rule call, **do not cache the array**.
+Chevrotain runs rule definitions during grammar recording.
+A cached callback can retain a local variable or argument from that phase or from an earlier call.
+
+For example, this gate needs the `allowNull` argument from each call:
+
+```javascript
+this.RULE("value", (allowNull) => {
+  this.OR([
+    { ALT: () => this.CONSUME(NumberLiteral) },
+    { GATE: () => allowNull, ALT: () => this.CONSUME(Null) },
   ]);
 });
 ```
 
-A simple JavaScript pattern can avoid this costly re-initialization:
+### Benchmark results
 
-```javascript
-$.RULE("value", function () {
-  // c1 is used as a cache, the short circuit "||" will ensure only a single initialization
-  $.OR(
-    $.c1 ||
-      ($.c1 = [
-        { ALT: () => $.CONSUME(StringLiteral) },
-        { ALT: () => $.CONSUME(NumberLiteral) },
-        { ALT: () => $.SUBRULE($.object) },
-        { ALT: () => $.SUBRULE($.array) },
-        { ALT: () => $.CONSUME(True) },
-        { ALT: () => $.CONSUME(False) },
-        { ALT: () => $.CONSUME(Null) },
-      ]),
-  );
-});
-```
+Caching reusable `OR` arrays increased throughput by **41–79%** in the
+[benchmark grammars](https://github.com/Chevrotain/chevrotain/tree/master/benchmarks/grammars/src) compared with no caching.
 
-Applying this pattern (in just a single location) on a JSON grammar provided 25-30% performance boost
-(Node.js 8), For a CSS grammar (2 locations) this resulted in about 20% speed boost.
+| Grammar      | Cached `OR` calls | Node.js 24.22.1 | Node.js 27.0.0-alpha.0.4.0 |
+| ------------ | ----------------: | --------------: | -------------------------: |
+| JSON         |            2 of 2 |          +71.8% |                     +78.5% |
+| CSS          |          13 of 13 |          +43.3% |                     +48.7% |
+| ECMAScript 5 |          15 of 17 |          +51.9% |                     +46.4% |
+| MiniJava     |            9 of 9 |          +41.2% |                     +44.3% |
 
-It is important to note that:
-
-- This pattern should only be applied on a largish number of alternatives. Testing on Node.js 8.0 showed
-  it was only useful when there are at least four alternatives. In cases with fewer alternatives, this pattern
-  would actually be **slower**!
-
-- This pattern can only be applied if there are no vars which can be accessed via closures.
-  Example:
-
-  ```javascript
-  // BAD
-  $.RULE("value", function () {
-    let result;
-    // We reference the "result" variable via a closure.
-    // So a new function is needed each time this grammar rule is invoked.
-    $.OR(
-      $.c1 ||
-        ($.c1 = [
-          {
-            ALT: () => {
-              result = $.CONSUME(StringLiteral);
-            },
-          },
-        ]),
-    );
-  });
-
-  // GOOD
-  $.RULE("value", function () {
-    let result;
-    // no closure for the result variable, we use the returned value of the OR instead.
-    result = $.OR(
-      $.c1 ||
-        ($.c1 = [
-          {
-            ALT: () => {
-              return $.CONSUME(StringLiteral);
-            },
-          },
-        ]),
-    );
-  });
-  ```
-
-  - Note that gates often use vars from closures.
-
-- Avoid dynamically changing the parser instance. The line:
-
-  > "$.c1 || ($.c1 = ..." (\$ is 'this')
-
-  Will cause a 'c1' property to be assigned to the parser instance.
-  This may seem innocent, but if enough properties are added dynamically to an instance,
-  its V8 hidden class will change which could cause a severe performance reduction.
-
-  To avoid this, simply define these "cache properties" in the constructor.
-  See an example in the [ECMAScript5 grammar's constructor](https://github.com/chevrotain/chevrotain/blob/ac21570b97a8de0d6b91f29979aed8041455cacd/examples/grammars/ecma5/ecma5_parser.js#L37-L43).
+Median change in parses per second across six paired rounds on an Apple M1 Max, excluding lexing and CST construction.
 
 ## Minor Runtime Optimizations
 

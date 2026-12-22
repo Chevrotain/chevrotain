@@ -34,24 +34,27 @@ export function defineParser(
     declare objectItem: () => void;
     declare array: () => void;
     declare value: () => void;
-    declare c1: Chevrotain.IOrAlt<void>[] | undefined;
+    private rootAlternatives?: Chevrotain.IOrAlt<void>[];
+    private valueAlternatives?: Chevrotain.IOrAlt<void>[];
 
     constructor() {
       super(tokens, { maxLookahead: 2, ...parserConfig });
       const $ = this;
       $.RULE(this.rootRuleName, () => {
-        $.OR([
-          {
-            ALT: () => {
-              $.SUBRULE($.object);
+        $.OR(
+          ($.rootAlternatives ||= [
+            {
+              ALT: () => {
+                $.SUBRULE($.object);
+              },
             },
-          },
-          {
-            ALT: () => {
-              $.SUBRULE($.array);
+            {
+              ALT: () => {
+                $.SUBRULE($.array);
+              },
             },
-          },
-        ]);
+          ]),
+        );
       });
       this.parse = this[this.rootRuleName];
       $.RULE("object", () => {
@@ -82,18 +85,16 @@ export function defineParser(
         $.CONSUME(RSquare);
       });
       $.RULE("value", () => {
-        // prettier-ignore
         $.OR(
-          $.c1 ||
-            ($.c1 = [
-              { ALT: () => { $.CONSUME(StringLiteral); } },
-              { ALT: () => { $.CONSUME(NumberLiteral); } },
-              { ALT: () => { $.SUBRULE($.object); } },
-              { ALT: () => { $.SUBRULE($.array); } },
-              { ALT: () => { $.CONSUME(True); } },
-              { ALT: () => { $.CONSUME(False); } },
-              { ALT: () => { $.CONSUME(Null); } },
-            ]),
+          ($.valueAlternatives ||= [
+            { ALT: () => $.CONSUME(StringLiteral) },
+            { ALT: () => $.CONSUME(NumberLiteral) },
+            { ALT: () => $.SUBRULE($.object) },
+            { ALT: () => $.SUBRULE($.array) },
+            { ALT: () => $.CONSUME(True) },
+            { ALT: () => $.CONSUME(False) },
+            { ALT: () => $.CONSUME(Null) },
+          ]),
         );
       });
       this.performSelfAnalysis();
