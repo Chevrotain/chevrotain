@@ -8,7 +8,7 @@ Compare two Chevrotain builds or two lookahead strategies.
 
 This scenario measures how many documents the Chevrotain lexer tokenizes per second. The benchmark reads the input and constructs the lexer before it starts the timer.
 
-For this scenario, `--grammar all` selects JSON and CSS. The ECMA5 grammar uses Acorn for tokenization.
+For this scenario, `--grammar all` selects all grammars that use the Chevrotain lexer.
 
 ### `parser` — Throughput
 
@@ -40,8 +40,7 @@ bun run bench:parser-init
 From `benchmarks/nodejs`, run `bun run bench:parser-llk-vs-llstar`.
 
 The benchmark compares the default `LL(k)` strategy with `LL(*)` from `chevrotain-allstar` on the same local build.
-Both parsers use the same JSON, CSS, and ECMA5 inputs.
-These grammars work with bounded lookahead.
+Both parsers use the same grammars and inputs.
 
 If **Relative** exceeds 100%, `LL(*)` processed more documents per second than `LL(k)`.
 
@@ -56,7 +55,7 @@ const defaults = {
 };
 ```
 
-For JSON and CSS, `lexer.positionTracking` also accepts `onlyStart` and `full`. The CLI option is `--position-tracking`.
+For grammars that use the Chevrotain lexer, `lexer.positionTracking` also accepts `onlyStart` and `full`. The CLI option is `--position-tracking`.
 
 Existing configurations can keep `outputCst` and `recoveryEnabled` at the top level. Specify each option only once.
 

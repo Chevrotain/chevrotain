@@ -56,7 +56,7 @@ const optionsSchema = z
   )
   .refine(
     ({ scenario, grammar }) => scenario !== "lexer" || grammar !== "ecma5",
-    "ECMA5 uses Acorn. Choose JSON or CSS for the Chevrotain lexer.",
+    "ECMA5 uses Acorn. Choose JSON, CSS, or MiniJava for the Chevrotain lexer.",
   )
   .refine(
     ({ outputCst, recoveryEnabled, parser }) =>
