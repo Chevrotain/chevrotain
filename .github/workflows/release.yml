@@ -13,19 +13,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-      - uses: oven-sh/setup-bun@v2
+      - uses: pnpm/action-setup@v6
 
       - uses: actions/setup-node@v6
         with:
           node-version: lts/*
 
-      # intentionally no caching for Turbo on **release** workflow, to ensure a **clean** build and publish
-
-      - name: Install dependencies
-        run: bun install
-
-      - name: Build
-        run: bun run ci
+      # Disable task caching to ensure a clean release build.
+      - run: pnpm pipeline ci --full --no-cache
+      - run: pnpm run format:validate
 
       - name: Publish to NPM
-        run: bun run release:publish
+        run: pnpm run release:publish

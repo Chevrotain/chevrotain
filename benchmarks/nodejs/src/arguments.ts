@@ -76,7 +76,7 @@ export type Options = z.infer<typeof optionsSchema>;
 export type RunOptions = Options & { grammar: keyof typeof grammars };
 
 function command() {
-  return new Command("bun run benchmark")
+  return new Command("pnpm run benchmark")
     .description("Supply benchmark options or use --config alone.")
     .exitOverride()
     .configureOutput({ writeErr: () => {} })

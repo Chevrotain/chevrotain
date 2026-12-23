@@ -10,8 +10,8 @@
 
 To run the tests for all the tutorial parts:
 
-- `npm install` (only once)
-- `npm test`
+- `pnpm install` (only once)
+- `pnpm test`
 
 Each step also contains a **main.js** which can be easily debugged
 using your favorite node.js debugger.

@@ -1,6 +1,6 @@
 import type { CstNode } from "@chevrotain/types";
 
-// Run `bun run build` from packages/chevrotain first.
+// Run `pnpm run build` from packages/chevrotain first.
 // Baseline: node --expose-gc lib/test/full_flow/cst_memory.js
 // Initialized: node --expose-gc lib/test/full_flow/cst_memory.js --create-empty-cst
 

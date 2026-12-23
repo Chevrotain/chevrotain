@@ -25,19 +25,19 @@ Use a Node.js version that supports TypeScript. Some grammars need network acces
 From the repository root, run these commands to compare the latest npm release with your working tree:
 
 ```sh
-bun install
+pnpm install --frozen-lockfile
 cd benchmarks/nodejs
-bun run bench:lexer
-bun run bench:parser
-bun run bench:parser-init
+pnpm run bench:lexer
+pnpm run bench:parser
+pnpm run bench:parser-init
 ```
 
 - See [package.json](package.json) for presets and [configs/](configs/) for their configurations.
-- Run `bun run benchmark --help` to see the CLI options.
+- Run `pnpm run benchmark --help` to see the CLI options.
 
 ## Compare lookahead strategies
 
-From `benchmarks/nodejs`, run `bun run bench:parser-llk-vs-llstar`.
+From `benchmarks/nodejs`, run `pnpm run bench:parser-llk-vs-llstar`.
 
 The benchmark compares the default `LL(k)` strategy with `LL(*)` from `chevrotain-allstar` on the same local build.
 Both parsers use the same grammars and inputs.

@@ -3,7 +3,7 @@
   "version": "13.6.0",
   "type": "module",
   "scripts": {
-    "ci": "bun run test",
+    "ci": "pnpm run test",
     "test": "mocha \"!(node_modules)/**/*spec.js\""
   },
   "dependencies": {

@@ -32,13 +32,13 @@ Expressions contain identifiers, integers, and addition. The example omits destr
 From `examples/parser`, run the [tests](./cover_grammar_spec.js):
 
 ```sh
-bun run test --grep "Cover grammar"
+pnpm run test --grep "Cover grammar"
 ```
 
 To inspect a result, run:
 
 ```sh
-bun -e 'import { parse } from "./cover_grammar/cover_grammar.js"; console.log(parse("(a + b) => a"))'
+node --input-type=module -e 'import { parse } from "./cover_grammar/cover_grammar.js"; console.log(parse("(a + b) => a"))'
 ```
 
 ## Prior art

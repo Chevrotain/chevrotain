@@ -41,11 +41,11 @@ The cover grammar keeps the list until the visitor sees the arrow. The visitor c
 The parser examples workspace includes `chevrotain-allstar`. From `examples/parser`, run the [tests](./ll_star_spec.js):
 
 ```sh
-bun run test --grep "lookahead"
+pnpm run test --grep "lookahead"
 ```
 
 To inspect the selected rule, run:
 
 ```sh
-bun -e 'import { parse } from "./ll_star/ll_star.js"; console.log(parse("(a, b) => a + b").cst.children)'
+node --input-type=module -e 'import { parse } from "./ll_star/ll_star.js"; console.log(parse("(a, b) => a + b").cst.children)'
 ```
