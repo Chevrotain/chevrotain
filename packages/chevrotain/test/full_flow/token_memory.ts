@@ -1,4 +1,4 @@
-// Run `bun run build` from packages/chevrotain first.
+// Run `pnpm run build` from packages/chevrotain first.
 // Baseline: node --expose-gc lib/test/full_flow/token_memory.js
 // Imported: node --expose-gc lib/test/full_flow/token_memory.js --import-chevrotain
 

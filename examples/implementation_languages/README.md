@@ -14,5 +14,5 @@ The following examples all implement the same JSON parser using a variety of imp
 
 To run all the implementation languages examples tests:
 
-- `npm install` (only once)
-- `npm test`
+- `pnpm install` (only once)
+- `pnpm test`

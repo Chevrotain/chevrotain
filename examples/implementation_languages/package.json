@@ -3,7 +3,7 @@
   "version": "13.6.0",
   "type": "module",
   "scripts": {
-    "ci": "bun run build test",
+    "ci": "npm-run-all build test",
     "build": "npm-run-all build:ts",
     "build:ts": "tsc && node ./typescript/scripts/gen_dts_signatures.js",
     "test": "mocha \"*spec.js\""

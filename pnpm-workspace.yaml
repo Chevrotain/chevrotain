@@ -1,0 +1,44 @@
+packages:
+  - benchmarks/*
+  - packages/*
+  - examples/*
+
+publicHoistPattern:
+  - vue
+  - "@types/node"
+
+allowBuilds:
+  "@parcel/watcher": false
+  core-js-pure: false
+  esbuild: true
+  nx: false
+
+tasks:
+  compile:
+    dependsOn: ["^compile"]
+    inputs: ["+../../tsconfig.base.json"]
+    outputs: ["lib/**"]
+  bundle:
+    dependsOn: [compile]
+    outputs: ["lib/**/*.mjs", "lib/**/*.mjs.map"]
+  build:
+    dependsOn: ["^build"]
+    inputs: ["+../../tsconfig.base.json"]
+    outputs: ["lib/**", "dev/**", "docs/.vuepress/dist/**", "typescript/*.js"]
+  test:
+    dependsOn: [build]
+    outputs: ["coverage/**"]
+  ci:
+    dependsOn: ["^ci"]
+    inputs: ["+../../tsconfig.base.json"]
+    outputs:
+      - lib/**
+      - coverage/**
+      - dev/**
+      - docs/.vuepress/dist/**
+      - graphql/gen/**
+      - typescript/*.js
+
+pipelines:
+  ci: [ci]
+  build: [build]

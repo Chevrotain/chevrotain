@@ -44,7 +44,7 @@ It assumes that `require` refers to the module loader.
 From `examples/parser`, run the [tests](./fuzzy_parsing_spec.js):
 
 ```sh
-bun run test --grep "Fuzzy parsing"
+pnpm run test --grep "Fuzzy parsing"
 ```
 
 ## Fuzzy parsing in practice: How TypeScript finds dependencies

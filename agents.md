@@ -9,7 +9,7 @@ Chevrotain is a **Parser Building Toolkit for JavaScript/TypeScript**. It suppor
 
 ## Monorepo Structure
 
-This is a **bun workspace monorepo** using **Lerna** for versioning/publishing only. **bun** is the only allowed package manager.
+This is a **pnpm workspace monorepo** using **Lerna** for versioning/publishing only. **pnpm** is the only allowed package manager.
 
 ```
 packages/
@@ -44,26 +44,26 @@ chevrotain → @chevrotain/cst-dts-gen → @chevrotain/gast → @chevrotain/type
 ### Prerequisites
 
 - **Node.js**: 20.x, 22.x, or 24.x
-- **bun**: 1.3.10 (pinned via `packageManager` field in root `package.json`)
+- **pnpm**: 12.30.1 (pinned via `packageManager` field in root `package.json`)
 
 ### Key Commands
 
-| Command             | Description                                                 |
-| ------------------- | ----------------------------------------------------------- |
-| `bun install`       | Install all dependencies                                    |
-| `bun compile`       | Clean all packages, then `tsc --build` (project references) |
-| `bun compile:watch` | Compile in watch mode                                       |
-| `bun ci`            | Full CI: format validation + all subpackage CI checks       |
-| `bun format:fix`    | Run Prettier on all source files                            |
+| Command                  | Description                                                 |
+| ------------------------ | ----------------------------------------------------------- |
+| `pnpm install`           | Install all dependencies                                    |
+| `pnpm run compile`       | Clean all packages, then `tsc --build` (project references) |
+| `pnpm run compile:watch` | Compile in watch mode                                       |
+| `pnpm run ci`            | Full CI: format validation + all subpackage CI checks       |
+| `pnpm run format:fix`    | Run Prettier on all source files                            |
 
 ### Per-Package Commands (e.g., `packages/chevrotain`)
 
-| Command           | Description                     |
-| ----------------- | ------------------------------- |
-| `bun run ci`      | build + test                    |
-| `bun run build`   | clean + compile + bundle        |
-| `bun run compile` | TypeScript compilation (`tsc`)  |
-| `bun run test`    | Run Mocha tests (with coverage) |
+| Command            | Description                     |
+| ------------------ | ------------------------------- |
+| `pnpm run ci`      | build + test                    |
+| `pnpm run build`   | clean + compile + bundle        |
+| `pnpm run compile` | TypeScript compilation (`tsc`)  |
+| `pnpm run test`    | Run Mocha tests (with coverage) |
 
 ### TypeScript Configuration
 
@@ -89,11 +89,11 @@ Tests are written in TypeScript, compiled to `lib/test/`, and Mocha runs the com
 ### Running Tests
 
 ```bash
-bun compile                      # Must compile first
-bun ci                           # Full CI pipeline
+pnpm run compile                 # Must compile first
+pnpm run ci                      # Full CI pipeline
 # Or per-package [PKGNAME]::
 cd packages/[PKGNAME]
-bun run ci
+pnpm run ci
 ```
 
 ## Code Style & Conventions

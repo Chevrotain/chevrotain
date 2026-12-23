@@ -11,7 +11,7 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "ci": "bun run typecheck"
+    "ci": "pnpm run typecheck"
   },
   "dependencies": {
     "acorn": "8.8.0"
