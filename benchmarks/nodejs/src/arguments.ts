@@ -39,7 +39,7 @@ const optionsSchema = z
   .discriminatedUnion("scenario", [
     common.extend({ scenario: z.literal("parser-init") }),
     common.extend({
-      scenario: z.enum(["parser", "lexer"]),
+      scenario: z.enum(["parser", "lexer", "visitor"]),
       compareLookahead: z.boolean().optional(),
       warmupMs: positiveInt,
       batchMs: positiveInt,
@@ -59,6 +59,11 @@ const optionsSchema = z
     "ECMA5 uses Acorn. Choose JSON, CSS, or MiniJava for the Chevrotain lexer.",
   )
   .refine(
+    ({ scenario, parser, outputCst }) =>
+      scenario !== "visitor" || (parser.outputCst ?? outputCst) !== false,
+    "The visitor scenario requires CST output.",
+  )
+  .refine(
     ({ outputCst, recoveryEnabled, parser }) =>
       (outputCst === undefined || parser.outputCst === undefined) &&
       (recoveryEnabled === undefined || parser.recoveryEnabled === undefined),
@@ -67,7 +72,8 @@ const optionsSchema = z
   .transform(({ outputCst, recoveryEnabled, parser, ...options }) => ({
     ...options,
     parser: {
-      outputCst: parser.outputCst ?? outputCst ?? false,
+      outputCst:
+        parser.outputCst ?? outputCst ?? options.scenario === "visitor",
       recoveryEnabled: parser.recoveryEnabled ?? recoveryEnabled ?? false,
     },
   }));
@@ -88,7 +94,11 @@ function command() {
       `Input grammar: ${grammarNames.join(", ")} or all (default)`,
       once,
     )
-    .option("--scenario <lexer|parser|parser-init>", "Benchmark scenario", once)
+    .option(
+      "--scenario <lexer|parser|parser-init|visitor>",
+      "Benchmark scenario",
+      once,
+    )
     .option(
       "--position-tracking <mode>",
       "Lexer: onlyOffset, onlyStart, or full",
