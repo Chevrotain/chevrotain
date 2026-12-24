@@ -5,6 +5,7 @@ export type RuleChildren = Record<string, CstNode[]>;
 
 export function countingVisitor(parser: VisitorParser) {
   return class extends parser.getBaseCstVisitorConstructor<void, void>() {
+    // Make visits observable and detect incomplete CST traversal.
     count = 0;
 
     visitAll(nodes?: CstNode[]) {

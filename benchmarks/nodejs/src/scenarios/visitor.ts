@@ -18,6 +18,28 @@ function countNodes(node: CstNode): number {
   return count;
 }
 
+function createCheckedTraversal(
+  parser: InstanceType<Grammar["Parser"]>,
+  tree: CstNode,
+  defineVisitor: Grammar["defineVisitor"],
+) {
+  // Count nodes independently before timing so we can detect skipped visits.
+  const expectedNodeCount = countNodes(tree);
+  const Visitor = defineVisitor(parser);
+  const visitor = new Visitor();
+  visitor.validateVisitor();
+
+  return function traverse() {
+    visitor.count = 0;
+    visitor.visit(tree);
+    const actualNodeCount = visitor.count;
+    if (actualNodeCount !== expectedNodeCount)
+      throw Error(
+        `Expected ${expectedNodeCount} CST node visits, got ${actualNodeCount}`,
+      );
+  };
+}
+
 export function run(
   { Parser, lexer, defineVisitor }: Grammar,
   options: RunOptions,
@@ -34,16 +56,8 @@ export function run(
     expected,
   );
   assert(tree);
-  const nodeCount = countNodes(tree);
-  const Visitor = defineVisitor(parser);
-  const visitor = new Visitor();
-  visitor.validateVisitor();
-  const traverse = () => {
-    visitor.count = 0;
-    visitor.visit(tree);
-    if (visitor.count !== nodeCount)
-      throw Error(`Visited ${visitor.count} of ${nodeCount} CST nodes`);
-  };
+  const traverse = createCheckedTraversal(parser, tree, defineVisitor);
+
   if (expected === undefined) {
     traverse();
     return fingerprint;
