@@ -56,7 +56,9 @@ export function report(
   const title =
     options.scenario === "lexer"
       ? `# Lexer benchmark (position tracking: ${options.lexer.positionTracking})`
-      : `# Parser benchmark: ${options.scenario} (${parser}, recovery ${recovery})`;
+      : options.scenario === "visitor"
+        ? "# CST visitor benchmark: explicit visit() dispatch"
+        : `# Parser benchmark: ${options.scenario} (${parser}, recovery ${recovery})`;
   const elapsedSeconds = (performance.now() - start) / 1000;
   const duration = `Total time: ${elapsedSeconds.toFixed(1)} s`;
   const timing =

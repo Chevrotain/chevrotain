@@ -1,6 +1,7 @@
 import type * as Chevrotain from "@chevrotain/types";
 import { createVocabulary } from "./lexer.ts";
 import { defineParser } from "./parser.ts";
+import { defineVisitor } from "./visitor.ts";
 
 // MiniJava input: large.java from Warpstone, copyright (c) 2020 Wesley Baartman.
 // MIT license: https://github.com/CptWesley/Warpstone/blob/85fb8a26faae2c575fbfd5c9ee88aa0195a31e46/LICENSE
@@ -17,6 +18,7 @@ export function createGrammar(
 ) {
   const vocabulary = createVocabulary(runtime);
   return {
+    defineVisitor,
     lexer: new runtime.Lexer(Object.values(vocabulary), lexerConfig),
     Parser: defineParser(runtime, vocabulary, outputCst, parserConfig),
   };

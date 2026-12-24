@@ -22,7 +22,11 @@ export function checkOutput(
   if (outputCst) assert.equal(tree?.name, parser.rootRuleName);
   else assert.equal(tree, undefined);
 
-  return { tokens, fingerprint: fingerprintOutput({ tokens, tree }, expected) };
+  return {
+    tokens,
+    tree,
+    fingerprint: fingerprintOutput({ tokens, tree }, expected),
+  };
 }
 
 export function run(
