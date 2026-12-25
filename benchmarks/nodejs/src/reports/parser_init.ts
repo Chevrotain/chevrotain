@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { markdownTable } from "markdown-table";
-import type { summarize } from "../statistics.ts";
+import type { summarize } from "@chevrotain/benchmark-common/statistics";
 import type { Pair, Target } from "../types.ts";
 
 export const sampleLabel = "samples";

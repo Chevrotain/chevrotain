@@ -1,19 +1,26 @@
 import { execFileSync } from "node:child_process";
-import { fileURLToPath } from "node:url";
 import { grammars } from "@chevrotain/benchmark-grammars";
 import { resolveInput } from "./input.ts";
-import { scenarios } from "./scenarios/index.ts";
-import type { RunOptions, Pair, Target } from "./types.ts";
+import type { Target, Targets } from "./targets/resolve.ts";
 
-function order(round: number): Pair["order"] {
-  return round % 2 ? ["baseline", "candidate"] : ["candidate", "baseline"];
+export interface Pair<T> {
+  order: (keyof Targets)[];
+  baseline: T;
+  candidate: T;
 }
 
-export async function run(
-  options: RunOptions,
-  targets: Record<"baseline" | "candidate", Target>,
+export async function run<
+  O extends { grammar: keyof typeof grammars; rounds: number },
+  T,
+>(
+  options: O,
+  targets: Targets,
+  workerArgs: string[],
+  scenario: {
+    progressSuffix: string;
+    validMeasurements(samples: T, options: O): boolean;
+  },
 ) {
-  const scenario = scenarios[options.scenario];
   const inputPath = await resolveInput(grammars[options.grammar].input);
 
   function worker(target: Target, round: number, expected?: string) {
@@ -21,7 +28,7 @@ export async function run(
       const stdout = execFileSync(
         process.execPath,
         [
-          fileURLToPath(new URL("./worker.ts", import.meta.url)),
+          ...workerArgs,
           JSON.stringify({ target, options, inputPath, expected }),
         ],
         { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] },
@@ -38,25 +45,28 @@ export async function run(
     throw Error(
       `${options.grammar} output mismatch: ${targets.baseline.id} vs ${targets.candidate.id}`,
     );
-  const pairs: Pair[] = [];
+  const pairs: Pair<T>[] = [];
   for (let round = 1; round <= options.rounds; round++) {
-    const pair: Pair = {
-      order: order(round),
-      baseline: [],
-      candidate: [],
-    };
-    for (const side of pair.order) {
+    const order: (keyof Targets)[] =
+      round % 2 ? ["baseline", "candidate"] : ["candidate", "baseline"];
+    function measure(side: keyof Targets): T {
       process.stderr.write(
         `[benchmark] ${options.grammar.toUpperCase()} | Round ${round}/${options.rounds} | ${side} (${targets[side].id})${scenario.progressSuffix}`,
       );
-      pair[side] = worker(targets[side], round, expected);
-      if (!scenario.validMeasurements(pair[side], options)) {
+      const samples = worker(targets[side], round, expected);
+      if (!scenario.validMeasurements(samples, options)) {
         throw Error(
           `Invalid ${options.grammar} measurements for ${side} in round ${round}`,
         );
       }
+      return samples;
     }
-    pairs.push(pair);
+    const [first, second] = order.map(measure);
+    pairs.push(
+      order[0] === "baseline"
+        ? { order, baseline: first, candidate: second }
+        : { order, baseline: second, candidate: first },
+    );
   }
   return pairs;
 }

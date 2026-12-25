@@ -1,0 +1,9 @@
+{
+  "name": "@chevrotain/benchmarks",
+  "private": true,
+  "scripts": {
+    "bench": "pnpm run bench:performance && pnpm run bench:memory",
+    "bench:performance": "pnpm --dir nodejs exec npm-run-all bench:lexer bench:parser bench:parser-cst bench:parser-init bench:visitor",
+    "bench:memory": "pnpm --dir nodejs-memory run bench:cst"
+  }
+}

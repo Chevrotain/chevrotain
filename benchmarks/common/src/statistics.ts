@@ -1,19 +1,18 @@
 import { median, quantile } from "d3-array";
 import { randomInt, randomLcg } from "d3-random";
-import type { Measurements, Options, Pair } from "./types.ts";
+import type { Pair } from "./runner.ts";
 
-export function summarize(pairs: Pair[], scenario: Options["scenario"]) {
-  function time(samples: Measurements) {
-    return Array.isArray(samples)
-      ? median(samples, (b) => b.elapsedMs / b.count)!
-      : samples.coldMs;
-  }
-  const baseline = pairs.map((p) => time(p.baseline));
-  const candidate = pairs.map((p) => time(p.candidate));
-  const changes = baseline.map((ms, i) =>
-    scenario === "parser-init"
-      ? (100 * (ms - candidate[i])) / ms
-      : 100 * (ms / candidate[i] - 1),
+export function summarize<T>(
+  pairs: Pair<T>[],
+  value: (samples: T) => number,
+  metric: "reduction" | "throughput",
+) {
+  const baseline = pairs.map((p) => value(p.baseline));
+  const candidate = pairs.map((p) => value(p.candidate));
+  const changes = baseline.map((base, i) =>
+    metric === "reduction"
+      ? (100 * (base - candidate[i])) / base
+      : 100 * (base / candidate[i] - 1),
   );
   const seed = 42,
     samples = 10000;

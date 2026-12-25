@@ -1,6 +1,5 @@
 import type { Measurements, RunOptions } from "../types.ts";
-import type { Grammar } from "./output.ts";
-import { checkOutput } from "./parser.ts";
+import { checkOutput, type Grammar } from "@chevrotain/benchmark-common/output";
 
 export const progressSuffix = "\n";
 

@@ -1,14 +1,15 @@
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 
-export const localBundle = "packages/chevrotain/lib/chevrotain.mjs";
+const root = resolve(import.meta.dirname, "../../../..");
+export const localBundle = join(root, "packages/chevrotain/lib/chevrotain.mjs");
 
-export function build(root: string) {
+export function build() {
   // Rebuilding the upstream bundle during smoke tests would clean it under sibling tests.
   if (
     process.env.npm_lifecycle_event?.startsWith("test:smoke:") &&
-    existsSync(join(root, localBundle))
+    existsSync(localBundle)
   )
     return;
   console.log("[benchmark] Building the local Chevrotain bundle...");

@@ -4,7 +4,9 @@
 /benchmarks/grammars/src/json/inputs/31kib.json
 /benchmarks/grammars/src/css/inputs/14kib.css
 /benchmarks/nodejs/bundles/
+/benchmarks/common/bundles/
 /benchmarks/nodejs/results/
+/benchmarks/nodejs-memory/results/
 
 # build artifacts
 /packages/website/docs/.vuepress/.temp

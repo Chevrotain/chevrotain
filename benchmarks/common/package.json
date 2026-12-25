@@ -1,0 +1,30 @@
+{
+  "name": "@chevrotain/benchmark-common",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./arguments": "./src/arguments.ts",
+    "./output": "./src/output.ts",
+    "./reports": "./src/reports.ts",
+    "./runner": "./src/runner.ts",
+    "./statistics": "./src/statistics.ts",
+    "./targets": "./src/targets/resolve.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "ci": "pnpm run typecheck"
+  },
+  "dependencies": {
+    "@chevrotain/benchmark-grammars": "workspace:*",
+    "commander": "14.0.3",
+    "d3-array": "3.2.4",
+    "d3-random": "3.0.1",
+    "semver": "7.7.2",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/d3-array": "3.2.2",
+    "@types/d3-random": "3.0.3",
+    "@types/semver": "7.7.1"
+  }
+}

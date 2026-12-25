@@ -1,0 +1,26 @@
+{
+  "name": "@chevrotain/nodejs-memory-benchmark",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "benchmark": "node ./src/cli.ts",
+    "bench:cst": "node ./src/cli.ts --config ./configs/cst.mjs",
+    "bench:cst:calibration": "node ./src/cli.ts --config ./configs/cst_calibration.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "npm-run-all test:smoke:*",
+    "test:smoke:cst": "node ./src/cli.ts --config ./configs/ci_cst.mjs",
+    "ci": "npm-run-all typecheck test"
+  },
+  "dependencies": {
+    "@chevrotain/benchmark-common": "workspace:*",
+    "@chevrotain/benchmark-grammars": "workspace:*",
+    "markdown-table": "3.0.4",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "chevrotain": "workspace:*"
+  }
+}
