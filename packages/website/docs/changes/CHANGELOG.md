@@ -1,5 +1,43 @@
 # Changelog
 
+## X.Y.Z (INSERT_DATE_HERE)
+
+#### Performance
+
+**Changes in CST throughput and memory use since Chevrotain 13.6.0** ([#2219](https://github.com/Chevrotain/chevrotain/pull/2219))
+
+`CstParser` now uses a shared frozen prototype for `CstNode.children`.
+This lets V8 use fast properties instead of dictionary access for common CST nodes.
+
+| Grammar      | `CstParser` throughput | Visitor throughput |
+| ------------ | ---------------------: | -----------------: |
+| JSON         |                 +8.93% |            +15.91% |
+| CSS          |                +17.38% |            +59.33% |
+| ECMAScript 5 |                +40.01% |            +42.48% |
+| MiniJava     |                +46.67% |            +63.12% |
+
+**CST memory usage**
+
+| Grammar      | Bytes/node before | Bytes/node after | Memory reduction |
+| ------------ | ----------------: | ---------------: | ---------------: |
+| JSON         |            369.03 |           233.08 |           36.84% |
+| CSS          |            325.64 |           189.88 |           41.69% |
+| ECMAScript 5 |            310.10 |           179.12 |           42.24% |
+| MiniJava     |            326.53 |           195.43 |           40.14% |
+
+- The parser benchmark measured **sustained** parsing throughput on valid input and **excluded lexing**.
+- The visitor benchmark measured **sustained** traversal throughput on existing CSTs.
+- Each percentage shows the median change on an Apple M1 Max.
+- The benchmarks ran on Node.js 27 alpha (`v27.0.0-alpha.0.4.0`) with V8 15.6.
+- Benchmark configurations: [CST parser](https://github.com/Chevrotain/chevrotain/blob/cc67a9734a7cd3435f7ef58f9eeb50b164b03abe/benchmarks/nodejs/configs/parser_cst.mjs), [CST visitor](https://github.com/Chevrotain/chevrotain/blob/cc67a9734a7cd3435f7ef58f9eeb50b164b03abe/benchmarks/nodejs/configs/visitor.mjs), [CST memory](https://github.com/Chevrotain/chevrotain/blob/cc67a9734a7cd3435f7ef58f9eeb50b164b03abe/benchmarks/nodejs-memory/configs/cst.mjs).
+
+#### Soft breaking change
+
+`Object.getPrototypeOf(cstNode.children)` now returns a shared frozen object instead of `null`.
+Standard Chevrotain usage is unaffected.
+Custom code that relies on the prototype of `CstNode.children` can behave differently.
+For example, `assert.deepStrictEqual()` can fail when comparing otherwise identical `children` objects from separately loaded copies of Chevrotain.
+
 ## 13.6.0 (12-20-2026)
 
 #### Performance
