@@ -133,6 +133,7 @@ export default {
             "/guide/concrete_syntax_tree.md",
             "/guide/generating_syntax_diagrams.md",
             "/guide/custom_token_patterns.md",
+            "/guide/custom_error_messages.md",
             "/guide/internals.md",
             "/guide/resolving_grammar_errors.md",
             "/guide/resolving_lexer_errors.md",

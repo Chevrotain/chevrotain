@@ -1,7 +1,10 @@
 # Customizable Error Messages
 
 Chevrotain allows users to customize both the parser and lexer error messages.
-This can be accomplished by implementing the following interfaces:
+See the [guide to token labels and custom parser errors](../guide/custom_error_messages.md)
+for a working example.
+
+For broader changes, implement one of the following interfaces:
 
 - [IParserErrorMessageProvider](https://chevrotain.io/documentation/13_7_0/interfaces/IParserErrorMessageProvider.html)
 - [ILexerErrorMessageProvider](https://chevrotain.io/documentation/13_7_0/interfaces/ILexerErrorMessageProvider.html)
