@@ -1,5 +1,37 @@
 # Changelog
 
+## X.Y.Z (INSERT_DATE_HERE)
+
+#### Performance
+
+**Faster multi-token lookahead** ([#2199](https://github.com/Chevrotain/chevrotain/pull/2199))
+
+The default LL(k) parser now builds a dense transition table for eligible decisions that need more than one token of lookahead.
+The parser uses the table to follow matching paths together.
+If the table exceeds 4,096 cells, the parser stops construction and scans the paths for that decision instead.
+
+**Change in parsing throughput since Chevrotain 13.6.0**
+
+| Parser                  | Error recovery | ECMAScript 5 | MiniJava |
+| ----------------------- | -------------- | -----------: | -------: |
+| `EmbeddedActionsParser` | Disabled       |       +37.3% |   +12.9% |
+| `EmbeddedActionsParser` | Enabled        |       +34.0% |    +9.0% |
+| `CstParser`             | Disabled       |        +8.5% |   +0.7%† |
+| `CstParser`             | Enabled        |        +7.0% |    +2.3% |
+
+† The MiniJava result for `CstParser` with recovery disabled was inconclusive. The 95% confidence interval ranged from −0.18% to +2.39%.
+
+The ECMAScript 5 grammar used five dense tables. MiniJava used one.
+JSON and CSS used none. Neither grammar showed a clear change in parsing throughput.
+
+**Cold initialization:** Across the four configurations, median initialization time increased by 0.68–0.88 ms for ECMAScript 5 and 0.28–0.72 ms for MiniJava.
+For JSON and CSS, the differences between medians were below 0.20 ms.
+Applications that reuse a parser pay this cost once per instance.
+
+- The benchmark ran on an Apple M1 Max connected to AC power with Node.js 27 alpha (`v27.0.0-alpha.0.4.0`).
+- Each percentage shows the median change across 12 paired rounds on valid input. The benchmark excluded lexing and parser construction from throughput measurements.
+- The benchmark measured the first parser construction in each fresh process across 24 paired rounds. It excluded Node.js startup and module loading.
+
 ## 13.7.0 (12-25-2026)
 
 #### Performance
