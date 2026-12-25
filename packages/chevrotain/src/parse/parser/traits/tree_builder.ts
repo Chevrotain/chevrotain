@@ -19,7 +19,10 @@ import {
 import { MixedInParser } from "./parser_traits.js";
 import { DEFAULT_PARSER_CONFIG } from "../parser.js";
 
-// Let V8 use fast properties without inheriting Object.prototype names.
+// A shared frozen prototype lets V8 use fast properties without inheriting
+// Object.prototype names. On Node.js 27 alpha, this reduced retained CST
+// memory by 37–42% and increased parsing throughput by 9–47% (PR #2219).
+// Rerun the CST parser, visitor, and memory benchmarks before changing this.
 const frozenProto = Object.freeze(Object.create(null));
 
 /**
