@@ -114,6 +114,37 @@ function defineTestSuite(recoveryMode: boolean) {
       ).to.be.true;
     });
 
+    it("Keeps Object.prototype labels local to each CST node", () => {
+      class LabelParser extends CstParser {
+        constructor() {
+          super(ALL_TOKENS, { recoveryEnabled: recoveryMode });
+          this.performSelfAnalysis();
+        }
+
+        public root = this.RULE("root", () => {
+          this.SUBRULE(this.item, { LABEL: "constructor" });
+          this.SUBRULE2(this.item, { LABEL: "constructor" });
+        });
+
+        public item = this.RULE("item", () => {
+          this.CONSUME(A, { LABEL: "__proto__" });
+        });
+      }
+
+      const parser = new LabelParser();
+      const input = [createRegularToken(A), createRegularToken(A)];
+      parser.input = input;
+      const children = parser.root().children;
+      expect(children).to.have.keys("constructor");
+      const items = children["constructor"] as CstNode[];
+      expect(items).to.have.lengthOf(2);
+      for (const [index, item] of items.entries()) {
+        expect(item.children).to.have.keys("__proto__");
+        expect(item.children["__proto__"]).to.have.lengthOf(1);
+        expect(item.children["__proto__"][0]).to.equal(input[index]);
+      }
+    });
+
     it("Can output a CST with labels in recovery", () => {
       class CstTerminalParserWithLabels extends CstParser {
         constructor(input: IToken[] = []) {

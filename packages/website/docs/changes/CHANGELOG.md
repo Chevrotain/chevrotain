@@ -1,5 +1,27 @@
 # Changelog
 
+## Unreleased
+
+#### Performance
+
+**Faster CST construction and traversal with lower memory use**
+
+`CstParser` now uses a shared frozen prototype for `CstNode.children`.
+This lets V8 use fast properties for common CST nodes.
+The prototype has no properties and does not inherit from `Object.prototype`.
+
+| Grammar      | `CstParser` throughput | Visitor throughput | Retained heap per CST |
+| ------------ | ---------------------: | -----------------: | --------------------: |
+| JSON         |                 +8.93% |            +15.91% |               −36.84% |
+| CSS          |                +17.38% |            +59.33% |               −41.69% |
+| ECMAScript 5 |                +40.01% |            +42.48% |               −42.24% |
+| MiniJava     |                +46.67% |            +63.12% |               −40.14% |
+
+Each percentage compares the same build with and without this optimization across six paired rounds.
+We ran the benchmarks on an Apple M1 Max with Node.js 27 alpha (`v27.0.0-alpha.0.4.0`).
+The parser benchmark excluded lexing and ran with error recovery disabled.
+The visitor benchmark measured traversal of existing trees.
+
 ## 13.6.0 (12-20-2026)
 
 #### Performance

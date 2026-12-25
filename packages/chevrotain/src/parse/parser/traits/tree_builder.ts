@@ -19,6 +19,9 @@ import {
 import { MixedInParser } from "./parser_traits.js";
 import { DEFAULT_PARSER_CONFIG } from "../parser.js";
 
+// Let V8 use fast properties without inheriting Object.prototype names.
+const frozenProto = Object.freeze(Object.create(null));
+
 /**
  * This trait is responsible for the CST building logic.
  */
@@ -151,7 +154,7 @@ export class TreeBuilder {
   cstInvocationStateUpdate(this: MixedInParser, fullRuleName: string): void {
     const cstNode: CstNode = {
       name: fullRuleName,
-      children: Object.create(null),
+      children: Object.create(frozenProto),
     };
 
     this.setInitialNodeLocation(cstNode);
