@@ -290,8 +290,8 @@ importers:
         specifier: workspace:*
         version: link:../grammars
       chevrotain-allstar:
-        specifier: 0.5.1
-        version: 0.5.1(chevrotain@packages+chevrotain)
+        specifier: 0.5.2
+        version: 0.5.2(chevrotain@packages+chevrotain)
       d3-array:
         specifier: 3.2.4
         version: 3.2.4
@@ -2502,6 +2502,11 @@ packages:
 
   chevrotain-allstar@0.5.1:
     resolution: {integrity: sha512-T8eDwEa7Y0RwfXBhXqo6Jfl9Rjhyf3ELmXrU4ROpOsR7FBqxhROM0v4/vlbu6Rm1IWHOAIJUbBe/NqmrpChEZQ==}
+    peerDependencies:
+      chevrotain: ^13.0.0
+
+  chevrotain-allstar@0.5.2:
+    resolution: {integrity: sha512-e+t3JACV4N5OdGIxv8iMedJV1Z+c4rYQmWVuqcCtNifHPO9YCUeoSxtbE8YGS5klX+lJ8/OgPq3YzL4ff/qhug==}
     peerDependencies:
       chevrotain: ^13.0.0
 
@@ -7778,6 +7783,11 @@ snapshots:
       whatwg-mimetype: 4.0.0
 
   chevrotain-allstar@0.5.1(chevrotain@packages+chevrotain):
+    dependencies:
+      chevrotain: link:packages/chevrotain
+      lodash-es: 4.18.1
+
+  chevrotain-allstar@0.5.2(chevrotain@packages+chevrotain):
     dependencies:
       chevrotain: link:packages/chevrotain
       lodash-es: 4.18.1
