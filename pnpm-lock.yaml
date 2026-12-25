@@ -249,8 +249,8 @@ importers:
         specifier: 14.0.3
         version: 14.0.3
       d3-array:
-        specifier: 3.2.4
-        version: 3.2.4
+        specifier: 3.2.5
+        version: 3.2.5
       d3-random:
         specifier: 3.0.1
         version: 3.0.1
@@ -293,8 +293,8 @@ importers:
         specifier: 0.5.1
         version: 0.5.1(chevrotain@packages+chevrotain)
       d3-array:
-        specifier: 3.2.4
-        version: 3.2.4
+        specifier: 3.2.5
+        version: 3.2.5
       markdown-table:
         specifier: 3.0.4
         version: 3.0.4
@@ -2760,8 +2760,8 @@ packages:
     resolution: {integrity: sha512-U466fIzU5U22eES5lTNiNbZ+d8dfcHcssH4o7QsdWaCcRs/feIPCxKYSWkYBNs5mny7MvEfwpTLWjvbm94hecw==}
     engines: {node: '>= 10'}
 
-  d3-array@3.2.4:
-    resolution: {integrity: sha512-tdQAmyA18i4J7wprpYq8ClcxZy3SC31QMeByyCFyRt7BVHdREQZ5lpzoe5mFEYZUWe+oq8HBvk9JjpibyEV4Jg==}
+  d3-array@3.2.5:
+    resolution: {integrity: sha512-Th8qGXoBalmWsstpkuhmBuTsBQIFqYOJtjlBvNVvBfJ8E3uYusBUwUR8HU20U0qKKQkgCvKyR1YjiozWadk5QA==}
     engines: {node: '>=12'}
 
   d3-random@3.0.1:
@@ -8066,7 +8066,7 @@ snapshots:
       - '@types/node'
       - typescript
 
-  d3-array@3.2.4:
+  d3-array@3.2.5:
     dependencies:
       internmap: 2.0.3
 
