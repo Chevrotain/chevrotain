@@ -6,6 +6,7 @@
 /benchmarks/nodejs/bundles/
 /benchmarks/common/bundles/
 /benchmarks/nodejs/results/
+/benchmarks/nodejs-memory/results/
 
 # build artifacts
 /packages/website/docs/.vuepress/.temp
