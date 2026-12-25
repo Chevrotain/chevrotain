@@ -7,6 +7,6 @@
       "exact": true
     }
   },
-  "version": "13.6.0",
+  "version": "13.7.0",
   "$schema": "node_modules/lerna/schemas/lerna-schema.json"
 }

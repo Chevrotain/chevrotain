@@ -1,6 +1,6 @@
 # Changelog
 
-## X.Y.Z (INSERT_DATE_HERE)
+## 13.7.0 (12-25-2026)
 
 #### Performance
 
