@@ -27,7 +27,7 @@
   "dependencies": {
     "@chevrotain/benchmark-common": "workspace:*",
     "@chevrotain/benchmark-grammars": "workspace:*",
-    "chevrotain-allstar": "0.5.1",
+    "chevrotain-allstar": "0.5.2",
     "d3-array": "3.2.4",
     "markdown-table": "3.0.4",
     "zod": "4.6.7"
