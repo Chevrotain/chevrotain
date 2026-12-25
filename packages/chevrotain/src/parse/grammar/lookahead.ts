@@ -1,5 +1,10 @@
 import { possiblePathsFrom } from "./interpreter.js";
 import { LookaheadTrie } from "./lookahead_trie.js";
+import { selectDfa } from "./lookahead_dfa.js";
+import {
+  buildDenseDfaAlternativesLookAheadFunc,
+  buildDenseDfaSingleAlternativeLookaheadFunction,
+} from "./lookahead_dfa_dense.js";
 import { RestWalker } from "./rest.js";
 import { Predicate, TokenMatcher } from "../parser/parser.js";
 import {
@@ -156,6 +161,10 @@ export function buildAlternativesLookAheadFunc(
   tokenMatcher: TokenMatcher,
   dynamicTokensEnabled: boolean,
 ): AlternationLookahead {
+  const machine = selectDfa(alts, hasPredicates, dynamicTokensEnabled);
+  const dense = machine && buildDenseDfaAlternativesLookAheadFunc(machine);
+  if (dense) return dense;
+
   const numOfAlts = alts.length;
   const areAllOneTokenLookahead = alts.every((currAlt) => {
     return currAlt.every((currPath) => {
@@ -271,6 +280,11 @@ export function buildSingleAlternativeLookaheadFunction(
   tokenMatcher: TokenMatcher,
   dynamicTokensEnabled: boolean,
 ): OptionalLookahead {
+  const machine = selectDfa([alt], false, dynamicTokensEnabled);
+  const dense =
+    machine && buildDenseDfaSingleAlternativeLookaheadFunction(machine);
+  if (dense) return dense;
+
   const areAllOneTokenLookahead = alt.every((currPath) => {
     return currPath.length === 1;
   });
