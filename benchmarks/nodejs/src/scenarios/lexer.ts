@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { measure } from "../measurement.ts";
 import type { RunOptions } from "../types.ts";
-import { fingerprintOutput, type Grammar } from "./output.ts";
+import {
+  fingerprintOutput,
+  type Grammar,
+} from "@chevrotain/benchmark-common/output";
 
 export { progressSuffix, validMeasurements } from "../measurement.ts";
 

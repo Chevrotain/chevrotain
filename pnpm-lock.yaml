@@ -240,24 +240,11 @@ importers:
         specifier: 5.9.3
         version: 5.9.3
 
-  benchmarks/grammars:
-    dependencies:
-      acorn:
-        specifier: 8.8.0
-        version: 8.8.0
-    devDependencies:
-      '@chevrotain/types':
-        specifier: workspace:*
-        version: link:../../packages/types
-
-  benchmarks/nodejs:
+  benchmarks/common:
     dependencies:
       '@chevrotain/benchmark-grammars':
         specifier: workspace:*
         version: link:../grammars
-      chevrotain-allstar:
-        specifier: 0.5.1
-        version: 0.5.1(chevrotain@packages+chevrotain)
       commander:
         specifier: 14.0.3
         version: 14.0.3
@@ -267,9 +254,6 @@ importers:
       d3-random:
         specifier: 3.0.1
         version: 3.0.1
-      markdown-table:
-        specifier: 3.0.4
-        version: 3.0.4
       semver:
         specifier: 7.7.2
         version: 7.7.2
@@ -286,6 +270,41 @@ importers:
       '@types/semver':
         specifier: 7.7.1
         version: 7.7.1
+
+  benchmarks/grammars:
+    dependencies:
+      acorn:
+        specifier: 8.8.0
+        version: 8.8.0
+    devDependencies:
+      '@chevrotain/types':
+        specifier: workspace:*
+        version: link:../../packages/types
+
+  benchmarks/nodejs:
+    dependencies:
+      '@chevrotain/benchmark-common':
+        specifier: workspace:*
+        version: link:../common
+      '@chevrotain/benchmark-grammars':
+        specifier: workspace:*
+        version: link:../grammars
+      chevrotain-allstar:
+        specifier: 0.5.1
+        version: 0.5.1(chevrotain@packages+chevrotain)
+      d3-array:
+        specifier: 3.2.4
+        version: 3.2.4
+      markdown-table:
+        specifier: 3.0.4
+        version: 3.0.4
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@types/d3-array':
+        specifier: 3.2.2
+        version: 3.2.2
       chevrotain:
         specifier: workspace:*
         version: link:../../packages/chevrotain

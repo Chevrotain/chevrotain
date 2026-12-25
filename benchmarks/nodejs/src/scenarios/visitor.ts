@@ -1,22 +1,14 @@
 import assert from "node:assert/strict";
 import { measure } from "../measurement.ts";
 import type { RunOptions } from "../types.ts";
-import type { Grammar } from "./output.ts";
-import { checkOutput } from "./parser.ts";
+import {
+  checkOutput,
+  countNodes,
+  type CstNode,
+  type Grammar,
+} from "@chevrotain/benchmark-common/output";
 
 export { progressSuffix, validMeasurements } from "../measurement.ts";
-
-type CstNode = NonNullable<ReturnType<typeof checkOutput>["tree"]>;
-
-function countNodes(node: CstNode): number {
-  let count = 1;
-  for (const children of Object.values(node.children)) {
-    for (const child of children) {
-      if ("children" in child) count += countNodes(child);
-    }
-  }
-  return count;
-}
 
 function createCheckedTraversal(
   parser: InstanceType<Grammar["Parser"]>,

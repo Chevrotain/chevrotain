@@ -25,19 +25,15 @@
     "ci": "npm-run-all typecheck test"
   },
   "dependencies": {
+    "@chevrotain/benchmark-common": "workspace:*",
     "@chevrotain/benchmark-grammars": "workspace:*",
     "chevrotain-allstar": "0.5.1",
-    "commander": "14.0.3",
     "d3-array": "3.2.4",
-    "d3-random": "3.0.1",
     "markdown-table": "3.0.4",
-    "semver": "7.7.2",
     "zod": "4.6.7"
   },
   "devDependencies": {
     "@types/d3-array": "3.2.2",
-    "@types/d3-random": "3.0.3",
-    "@types/semver": "7.7.1",
     "chevrotain": "workspace:*"
   }
 }

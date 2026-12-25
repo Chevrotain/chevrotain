@@ -1,8 +1,8 @@
+import type { Pair as BenchmarkPair } from "@chevrotain/benchmark-common/runner";
+import type { Target as Build } from "@chevrotain/benchmark-common/targets";
 export type { Options, RunOptions } from "./arguments.ts";
 
-export interface Target {
-  id: string;
-  bundle: string;
+export interface Target extends Build {
   llStar?: boolean;
 }
 
@@ -13,8 +13,4 @@ export interface Batch {
 
 export type Measurements = { coldMs: number } | Batch[];
 
-export interface Pair {
-  order: ("baseline" | "candidate")[];
-  baseline: Measurements;
-  candidate: Measurements;
-}
+export type Pair = BenchmarkPair<Measurements>;

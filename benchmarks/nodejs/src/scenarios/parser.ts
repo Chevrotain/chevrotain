@@ -1,33 +1,9 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { checkOutput, type Grammar } from "@chevrotain/benchmark-common/output";
 import { measure } from "../measurement.ts";
 import type { RunOptions } from "../types.ts";
-import { fingerprintOutput, type Grammar } from "./output.ts";
 
 export { progressSuffix, validMeasurements } from "../measurement.ts";
-
-export function checkOutput(
-  parser: InstanceType<Grammar["Parser"]>,
-  lexer: Grammar["lexer"],
-  inputPath: string,
-  outputCst: boolean,
-  expected?: string,
-) {
-  const { tokens, errors } = lexer.tokenize(readFileSync(inputPath, "utf8"));
-  assert.deepEqual(errors, []);
-  parser.input = tokens;
-  const tree = parser.parse();
-  assert.deepEqual(parser.errors, []);
-  assert(parser.atEnd());
-  if (outputCst) assert.equal(tree?.name, parser.rootRuleName);
-  else assert.equal(tree, undefined);
-
-  return {
-    tokens,
-    tree,
-    fingerprint: fingerprintOutput({ tokens, tree }, expected),
-  };
-}
 
 export function run(
   { Parser, lexer }: Grammar,
